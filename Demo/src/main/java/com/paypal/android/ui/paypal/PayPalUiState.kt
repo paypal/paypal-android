@@ -19,6 +19,7 @@ data class PayPalUiState(
     val completeOrderState: ActionState<Order, Exception> = ActionState.Idle,
     val amount: String = "10.99",
     val paymentMethodOption: PayPalCheckoutFundingSource = PayPalCheckoutFundingSource.PAYPAL,
+    val useAuthTabLauncher: Boolean = true,
 ) {
     val isCreateOrderSuccessful: Boolean
         get() = createOrderState is ActionState.Success

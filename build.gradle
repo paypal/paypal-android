@@ -15,8 +15,8 @@ buildscript {
             "sdkVersionName": sdkVersion,
             "demoAppVersionCode"  : 4,
             "androidMinSdkVersion": 23,
-            "androidTargetVersion": 35,
-            "androidCompileSdk": 35,
+            "androidTargetVersion": 36,
+            "androidCompileSdk": 36,
             "sourceCompatibility": JavaVersion.VERSION_1_8,
             "targetCompatibility": JavaVersion.VERSION_1_8,
             "kotlinJvmTarget": JavaVersion.VERSION_1_8.toString(),
@@ -76,6 +76,7 @@ dependencies {
     dokka project(":FraudProtection")
     dokka project(":PaymentButtons")
     dokka project(":PayPalPayments")
+    dokka project(":PayPalPaymentsCompose")
     dokkaPlugin libs.dokka.android
 }
 
@@ -94,6 +95,7 @@ detekt {
             "CorePayments/src",
             "CardPayments/src",
             "PayPalPayments/src",
+            "PayPalPaymentsCompose/src",
             "FraudProtection/src",
             "Demo/src"
     )

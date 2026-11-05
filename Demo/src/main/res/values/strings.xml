@@ -5,6 +5,7 @@
     <string name="feature_approve_order">Approve Order</string>
     <string name="feature_vault">Vault</string>
     <string name="feature_paypal_checkout">PayPal Checkout</string>
+    <string name="feature_paypal_checkout_compose">PayPal Checkout (Compose)</string>
     <string name="feature_paypal_vault">Paypal Vault</string>
     <string name="feature_paypal_buttons">PayPal Buttons</string>
     <string name="feature_paypal_static_buttons">PayPal Buttons - XML</string>

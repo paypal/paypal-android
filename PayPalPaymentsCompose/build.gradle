@@ -1,0 +1,64 @@
+plugins {
+    alias libs.plugins.android.library
+    alias libs.plugins.kotlinAndroid
+    alias libs.plugins.kotlinComposeCompiler
+    alias libs.plugins.binaryCompatibilityValidator
+    alias libs.plugins.dokka
+}
+
+apiValidation {
+    nonPublicMarkers.add("androidx.annotation.RestrictTo")
+}
+
+android {
+    namespace 'com.paypal.android.paypalpayments.compose'
+    java {
+        toolchain {
+            languageVersion = modules.kotlinToolchainLanguageVersion
+        }
+    }
+
+    defaultConfig {
+        compileSdk modules.androidCompileSdk
+        minSdkVersion modules.androidMinSdkVersion
+        targetSdkVersion modules.androidTargetVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles "consumer-rules.pro"
+    }
+
+    buildTypes {
+        release {
+            version = rootProject.version
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility modules.sourceCompatibility
+        targetCompatibility modules.targetCompatibility
+    }
+
+    kotlinOptions {
+        jvmTarget = modules.kotlinJvmTarget
+    }
+}
+
+dependencies {
+    api project(':PayPalPayments')
+
+    implementation platform(libs.compose.bom)
+    implementation libs.compose.runtime
+    implementation libs.compose.ui
+    implementation libs.androidx.activity.compose
+
+    testImplementation libs.junit
+    testImplementation libs.mockk
+}
+
+project.ext.name = "paypal-payments-compose"
+project.ext.version = rootProject.version
+project.ext.pom_name = "PayPal SDK - PayPalPaymentsCompose"
+project.ext.pom_desc = "Jetpack Compose helpers for PayPal payments"
+
+apply from: rootProject.file("gradle/gradle-publish.gradle")

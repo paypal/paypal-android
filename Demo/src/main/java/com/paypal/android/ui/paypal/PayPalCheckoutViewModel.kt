@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.paypal.android.DemoConstants
@@ -18,6 +19,7 @@ import com.paypal.android.fraudprotection.PayPalDataCollector
 import com.paypal.android.fraudprotection.PayPalDataCollectorRequest
 import com.paypal.android.models.OrderRequest
 import com.paypal.android.paypalpayments.PayPalPresentAuthChallengeResult
+import com.paypal.android.paypalpayments.PayPalResultCallback
 import com.paypal.android.paypalpayments.PayPalUserAction
 import com.paypal.android.paypalpayments.PayPalUserIdentity
 import com.paypal.android.paypalpayments.PayPalClient
@@ -55,6 +57,9 @@ class PayPalCheckoutViewModel @Inject constructor(
     private val payPalDataCollector = PayPalDataCollector(buildCoreConfig())
     private val paypalClient: PayPalClient = PayPalClient(applicationContext, buildCoreConfig())
 
+    val isAuthTabSupported: Boolean
+        get() = paypalClient.isAuthTabSupported
+
     private val _uiState = MutableStateFlow(PayPalUiState())
     val uiState = _uiState.asStateFlow()
 
@@ -68,6 +73,12 @@ class PayPalCheckoutViewModel @Inject constructor(
         get() = _uiState.value.shouldVaultOption
         set(value) {
             _uiState.update { it.copy(shouldVaultOption = value) }
+        }
+
+    var useAuthTabLauncher: Boolean
+        get() = _uiState.value.useAuthTabLauncher
+        set(value) {
+            _uiState.update { it.copy(useAuthTabLauncher = value) }
         }
 
     private var createOrderState
@@ -148,19 +159,26 @@ class PayPalCheckoutViewModel @Inject constructor(
             PayPalCheckoutFundingSource.PAYPAL -> PaymentMethodSelected.PAYPAL
         }
 
-    fun startCheckout(activity: ComponentActivity) {
+    fun startCheckout(
+        activity: ComponentActivity,
+        activityResultLauncher: ActivityResultLauncher<Intent>?
+    ) {
         val orderId = createdOrder?.id
         if (orderId == null) {
             payPalCheckoutState = ActionState.Failure(Exception("Create an order to continue."))
         } else {
-            startCheckoutWithOrderId(activity, orderId)
+            startCheckoutWithOrderId(activity, orderId, activityResultLauncher)
         }
     }
 
-    private fun startCheckoutWithOrderId(activity: ComponentActivity, orderId: String) {
+    private fun startCheckoutWithOrderId(
+        activity: ComponentActivity,
+        orderId: String,
+        activityResultLauncher: ActivityResultLauncher<Intent>?
+    ) {
         payPalCheckoutState = ActionState.Loading
 
-        paypalClient.start(activity, orderId) { startResult ->
+        val callback = PayPalResultCallback { startResult ->
             when (startResult) {
                 is PayPalPresentAuthChallengeResult.Success -> {
                     // do nothing; wait for user to authenticate PayPal checkout in Chrome Custom Tab
@@ -169,6 +187,12 @@ class PayPalCheckoutViewModel @Inject constructor(
                 is PayPalPresentAuthChallengeResult.Failure ->
                     payPalCheckoutState = ActionState.Failure(startResult.error)
             }
+        }
+
+        if (useAuthTabLauncher && activityResultLauncher != null) {
+            paypalClient.start(activity, orderId, activityResultLauncher, callback)
+        } else {
+            paypalClient.start(activity, orderId, callback)
         }
     }
 
@@ -211,4 +235,9 @@ class PayPalCheckoutViewModel @Inject constructor(
                 }
             }
         }
+
+    fun onAuthTabClosed() {
+        val error = Exception("Cancelled by user")
+        payPalCheckoutState = ActionState.Failure(error)
+    }
 }
