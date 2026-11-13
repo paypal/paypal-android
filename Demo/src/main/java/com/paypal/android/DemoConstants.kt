@@ -8,7 +8,7 @@ object DemoConstants {
 
     val returnToAppUrlConfig = ReturnToAppUrlConfig(
         returnAppUrl = "$APP_URL/paypal-return",
-        cancelAppUrl = "$APP_URL/paypal-cancel",
+        cancelAppUrl = "$APP_URL/paypal-void",
         fallbackSchemeUrl = APP_CUSTOM_URL_SCHEME
     )
 }
