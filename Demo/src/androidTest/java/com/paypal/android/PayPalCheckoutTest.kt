@@ -9,6 +9,7 @@ import com.paypal.android.robots.DemoRobot
 import com.paypal.android.robots.DeviceSettingsRobot
 import com.paypal.android.uishared.enums.ReturnToAppStrategyOption
 import com.paypal.android.uishared.enums.StoreInVaultOption
+import com.paypal.android.utils.ReturnUrlScenario
 import com.paypal.android.utils.TestConfig
 import org.junit.After
 import org.junit.Before
@@ -37,6 +38,7 @@ class PayPalCheckoutTest {
 
     @After
     fun tearDown() {
+        DemoConstants.resetReturnToAppUrlConfig()
         deviceSettingsRobot.resetAppLinksToDefaults()
     }
 
@@ -68,5 +70,52 @@ class PayPalCheckoutTest {
             .completeOrder()
 
         Log.d(TAG, "✅ Test completed successfully!")
+    }
+
+    @Test
+    fun shouldCheckoutWithReturnUrlScenario(
+        @TestParameter scenario: ReturnUrlScenario,
+        @TestParameter(
+            "CUSTOM_URL_SCHEME",
+            "APP_LINKS"
+        ) returnToAppStrategy: ReturnToAppStrategyOption
+    ) {
+        scenario.apply()
+        if (returnToAppStrategy == ReturnToAppStrategyOption.APP_LINKS) {
+            deviceSettingsRobot.setupAppLinksForCurrentApp()
+        }
+
+        checkoutRobot
+            .navigateToPayPalCheckout()
+            .setUserAction(PayPalUserAction.CONTINUE)
+            .setStoreInVaultOption(StoreInVaultOption.NO)
+            .createOrder("CAPTURE")
+            .startCheckoutWithLogin(TestConfig.TEST_EMAIL, TestConfig.TEST_PASSWORD)
+            .completeOrder()
+
+        Log.d(TAG, "✅ Checkout succeeded with $scenario / $returnToAppStrategy")
+    }
+
+    @Test
+    fun shouldCancelCheckoutWith(
+        @TestParameter scenario: ReturnUrlScenario,
+        @TestParameter(
+            "CUSTOM_URL_SCHEME",
+            "APP_LINKS"
+        ) returnToAppStrategy: ReturnToAppStrategyOption
+    ) {
+        scenario.apply()
+        if (returnToAppStrategy == ReturnToAppStrategyOption.APP_LINKS) {
+            deviceSettingsRobot.setupAppLinksForCurrentApp()
+        }
+
+        checkoutRobot
+            .navigateToPayPalCheckout()
+            .setUserAction(PayPalUserAction.CONTINUE)
+            .setStoreInVaultOption(StoreInVaultOption.NO)
+            .createOrder("CAPTURE")
+            .startCheckoutAndCancel(TestConfig.TEST_EMAIL, TestConfig.TEST_PASSWORD)
+
+        Log.d(TAG, "✅ Checkout cancel recognized with $scenario / $returnToAppStrategy")
     }
 }
