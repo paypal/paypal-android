@@ -3,6 +3,7 @@ package com.paypal.android.paypalpayments
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import com.paypal.android.corepayments.BrowserSwitchRequestCodes
 import com.paypal.android.corepayments.CaptureDeepLinkResult
 import com.paypal.android.corepayments.DeepLink
@@ -16,6 +17,8 @@ import com.paypal.android.corepayments.model.TokenType
 import com.paypal.android.paypalpayments.errors.PayPalError
 import org.json.JSONObject
 
+private const val METADATA_KEY_CANCEL_URL = "cancel_url"
+
 // TODO: consider renaming PayPalLauncher to PayPalAuthChallengeLauncher
 internal class PayPalLauncher(
     private val browserSwitchClient: BrowserSwitchClient
@@ -26,7 +29,6 @@ internal class PayPalLauncher(
     companion object {
         private const val METADATA_KEY_ORDER_ID = "order_id"
         private const val METADATA_KEY_SETUP_TOKEN_ID = "setup_token_id"
-        private const val METADATA_KEY_CANCEL_URL = "cancel_url"
 
         private const val URL_PARAM_APPROVAL_SESSION_ID = "approval_session_id"
     }
@@ -69,18 +71,6 @@ internal class PayPalLauncher(
             TokenType.BILLING_TOKEN -> put(METADATA_KEY_SETUP_TOKEN_ID, token)
         }
         if (!cancelUrl.isNullOrBlank()) put(METADATA_KEY_CANCEL_URL, cancelUrl)
-    }
-
-    private fun isCancelRedirect(deepLink: DeepLink): Boolean {
-        val cancelUrl = deepLink.originalOptions.metadata
-            ?.optString(METADATA_KEY_CANCEL_URL)
-            ?.takeIf { it.isNotBlank() }
-            ?: return false
-        val cancelUri = Uri.parse(cancelUrl)
-        val redirectUri = deepLink.uri
-        return redirectUri.scheme.equals(cancelUri.scheme, ignoreCase = true) &&
-            redirectUri.host.equals(cancelUri.host, ignoreCase = true) &&
-            redirectUri.path?.trimEnd('/') == cancelUri.path?.trimEnd('/')
     }
 
     private fun launchBrowserSwitch(
@@ -137,7 +127,7 @@ internal class PayPalLauncher(
         } else {
             val orderId = metadata.optString(METADATA_KEY_ORDER_ID)
             val payerId = deepLink.uri.getQueryParameter("PayerID")
-            val isCancelUrl = isCancelRedirect(deepLink)
+            val isCancelUrl = deepLink.isCancelRedirect()
             if (isCancelUrl) {
                 PayPalFinishStartResult.Canceled(orderId)
             } else {
@@ -162,7 +152,7 @@ internal class PayPalLauncher(
         return if (requestMetadata == null) {
             PayPalFinishVaultResult.Failure(PayPalError.unknownError)
         } else {
-            val isCancelUrl = isCancelRedirect(deepLink)
+            val isCancelUrl = deepLink.isCancelRedirect()
             if (isCancelUrl) {
                 PayPalFinishVaultResult.Canceled
             } else {
@@ -176,4 +166,9 @@ internal class PayPalLauncher(
             }
         }
     }
+}
+
+private fun DeepLink.isCancelRedirect(): Boolean {
+    val cancelUri = originalOptions.metadata?.optString(METADATA_KEY_CANCEL_URL)?.toUri() ?: return false
+    return uri.buildUpon().clearQuery().build() == cancelUri
 }
