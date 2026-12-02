@@ -8,6 +8,7 @@ import com.paypal.android.paypalpayments.PayPalUserAction
 import com.paypal.android.robots.DemoRobot
 import com.paypal.android.robots.DeviceSettingsRobot
 import com.paypal.android.uishared.enums.ReturnToAppStrategyOption
+import com.paypal.android.utils.ReturnUrlScenario
 import com.paypal.android.utils.TestConfig
 import org.junit.After
 import org.junit.Before
@@ -37,6 +38,7 @@ class PayPalVaultTest {
 
     @After
     fun tearDown() {
+        DemoConstants.resetReturnToAppUrlConfig()
         deviceSettingsRobot.resetAppLinksToDefaults()
     }
 
@@ -64,5 +66,50 @@ class PayPalVaultTest {
             .createPaymentToken()
 
         Log.d(TAG, "✅ Test completed successfully!")
+    }
+
+    @Test
+    fun shouldVaultWithReturnUrlScenario(
+        @TestParameter scenario: ReturnUrlScenario,
+        @TestParameter(
+            "CUSTOM_URL_SCHEME",
+            "APP_LINKS"
+        ) returnToAppStrategy: ReturnToAppStrategyOption
+    ) {
+        scenario.apply()
+        if (returnToAppStrategy == ReturnToAppStrategyOption.APP_LINKS) {
+            deviceSettingsRobot.setupAppLinksForCurrentApp()
+        }
+
+        robot
+            .navigateToPayPalVault()
+            .setUserAction(PayPalUserAction.CONTINUE)
+            .vaultWithAppSwitch()
+            .startVaultWithLogin(TestConfig.TEST_EMAIL, TestConfig.TEST_PASSWORD)
+            .createPaymentToken()
+
+        Log.d(TAG, "✅ Vault succeeded with $scenario / $returnToAppStrategy")
+    }
+
+    @Test
+    fun shouldCancelVaultWith(
+        @TestParameter scenario: ReturnUrlScenario,
+        @TestParameter(
+            "CUSTOM_URL_SCHEME",
+            "APP_LINKS"
+        ) returnToAppStrategy: ReturnToAppStrategyOption
+    ) {
+        scenario.apply()
+        if (returnToAppStrategy == ReturnToAppStrategyOption.APP_LINKS) {
+            deviceSettingsRobot.setupAppLinksForCurrentApp()
+        }
+
+        robot
+            .navigateToPayPalVault()
+            .setUserAction(PayPalUserAction.CONTINUE)
+            .vaultWithAppSwitch()
+            .startVaultAndCancel(TestConfig.TEST_EMAIL, TestConfig.TEST_PASSWORD)
+
+        Log.d(TAG, "✅ Vault cancel recognized with $scenario / $returnToAppStrategy")
     }
 }

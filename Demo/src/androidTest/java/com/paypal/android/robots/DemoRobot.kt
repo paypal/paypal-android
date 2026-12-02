@@ -130,6 +130,20 @@ class DemoRobot(
         Log.d(TAG, "🚀 PayPal checkout with login completed successfully")
     }
 
+    fun startCheckoutAndCancel(email: String, password: String) = apply {
+        composeTestRule.waitUntilExactlyOneExists(hasText("Launch PayPal"), TIMEOUT_LONG_MS)
+        composeTestRule.onNode(hasScrollAction())
+            .performScrollToNode(hasText("START CHECKOUT"))
+        composeTestRule.waitUntilExactlyOneExists(hasText("START CHECKOUT"), TIMEOUT_LONG_MS)
+        composeTestRule.onNodeWithText("START CHECKOUT").performClick()
+
+        check(webPageRobot.cancel(email, password)) { "Failed to cancel checkout on PayPal web page" }
+        waitForAppToReturn()
+
+        composeTestRule.waitUntilExactlyOneExists(hasText("USER CANCELED"), TIMEOUT_LONG_MS)
+        Log.d(TAG, "🚫 PayPal checkout canceled and recognized as canceled")
+    }
+
     fun completeOrder(intent: String? = null) = apply {
         val completeButtonText = when (intent) {
             "AUTHORIZE" -> "AUTHORIZE ORDER"
@@ -207,6 +221,17 @@ class DemoRobot(
         composeTestRule.waitUntilExactlyOneExists(hasText("Approval Session ID"))
 
         Log.d(TAG, "🚀 PayPal vault with login completed successfully")
+    }
+
+    fun startVaultAndCancel(email: String, password: String) = apply {
+        composeTestRule.waitUntilExactlyOneExists(hasText("VAULT PAYPAL"))
+        composeTestRule.onNodeWithText("VAULT PAYPAL").performClick()
+
+        check(webPageRobot.cancel(email, password)) { "Failed to cancel vault on PayPal web page" }
+        waitForAppToReturn()
+
+        composeTestRule.waitUntilExactlyOneExists(hasText("USER CANCELED"), TIMEOUT_LONG_MS)
+        Log.d(TAG, "🚫 PayPal vault canceled and recognized as canceled")
     }
 
     fun createPaymentToken() = apply {

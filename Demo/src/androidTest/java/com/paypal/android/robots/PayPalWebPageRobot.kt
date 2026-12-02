@@ -61,6 +61,12 @@ class PayPalWebPageRobot {
             By.textContains("Agree")
         )
 
+        private val CANCEL_SELECTORS = listOf(
+            By.res("cancelLink"),
+            By.textContains("Cancel and return"),
+            By.textContains("Cancel")
+        )
+
         private val TRY_ANOTHER_WAY_SELECTORS = listOf(
             By.text("Try another way"),
             By.textContains("another way"),
@@ -134,6 +140,30 @@ class PayPalWebPageRobot {
 
         Log.e(TAG, "❌ Checkout failed after $maxRetries attempts")
         return false
+    }
+
+    /**
+     * Cancels the PayPal flow from the web page, logging in first if the cancel link isn't
+     * available yet. Returns true once the cancel link was clicked.
+     */
+    fun cancel(email: String, password: String): Boolean {
+        val canceled = clickCancel() || run {
+            val loggedIn = login(email, password) ||
+                (chromeRobot.dismissFirstTimeSetupIfPresent() && login(email, password))
+            loggedIn && clickCancel()
+        }
+        if (!canceled) {
+            Log.e(TAG, "❌ Could not cancel PayPal flow on web")
+            logPageHierarchy()
+        }
+        return canceled
+    }
+
+    private fun clickCancel(): Boolean {
+        findElement(CANCEL_SELECTORS)?.click() ?: return false
+        Log.d(TAG, "✅ Clicked cancel link")
+        device.waitForIdle()
+        return true
     }
 
     private fun login(email: String, password: String): Boolean {
