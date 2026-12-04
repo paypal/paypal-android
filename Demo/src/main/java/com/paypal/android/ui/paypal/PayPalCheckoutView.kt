@@ -56,8 +56,8 @@ fun PayPalCheckoutView(
     val context = LocalContext.current
 
     val activityResultLauncher = rememberPayPalAuthTabLauncher(
-        onResult = { viewModel.completeAuthChallenge(it) },
-        onCanceled = { viewModel.onAuthTabClosed() }
+        payPalClient = viewModel.paypalClient,
+        onResult = { viewModel.onFinishStartResult(it) }
     )
 
     OnLifecycleOwnerResumeEffect {

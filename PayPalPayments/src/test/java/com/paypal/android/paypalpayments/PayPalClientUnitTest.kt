@@ -1,5 +1,6 @@
 package com.paypal.android.paypalpayments
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.fragment.app.FragmentActivity
@@ -114,6 +115,85 @@ class PayPalClientUnitTest {
     fun `finishStart() with session auth state returns null when start has not been called`() {
         assertNull(sut.finishStart(intent))
     }
+
+    private fun startCheckoutSession(client: PayPalClient) {
+        every {
+            payPalLauncher.launchWithUrl(any(), any(), any(), any(), any())
+        } returns PayPalPresentAuthChallengeResult.Success("auth state")
+        client.createPayPalSession(
+            tokenType = TokenType.ORDER_ID,
+            userIdentity = fakeUserIdentity,
+            urlConfig = fakeUrlConfig,
+        )
+        client.shopperSessionDeferred = CompletableDeferred(fakeSessionResponse)
+        client.start(activity, "fake-order-id", mockk(relaxed = true))
+        testDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `finishStart(resultCode, intent) returns canceled result when auth tab is canceled`() =
+        runTest {
+            val sutV3 = makeSutWithUrlScheme()
+            startCheckoutSession(sutV3)
+
+            val result = sutV3.finishStart(Activity.RESULT_CANCELED, null)
+
+            assertTrue(result is PayPalFinishStartResult.Canceled)
+            assertEquals("fake-order-id", (result as PayPalFinishStartResult.Canceled).orderId)
+            verify(exactly = 0) { payPalLauncher.completeCheckoutAuthRequest(any(), any()) }
+        }
+
+    @Test
+    fun `finishStart(resultCode, intent) tracks cancellation analytics when auth tab is canceled`() =
+        runTest {
+            val sutV3 = makeSutWithUrlScheme()
+            startCheckoutSession(sutV3)
+
+            sutV3.finishStart(Activity.RESULT_CANCELED, null)
+
+            verify { analytics.notify(PayPalEvent.CANCELED, any(), any()) }
+        }
+
+    @Test
+    fun `finishStart(resultCode, intent) clears session when auth tab is canceled`() =
+        runTest {
+            val sutV3 = makeSutWithUrlScheme()
+            startCheckoutSession(sutV3)
+
+            sutV3.finishStart(Activity.RESULT_CANCELED, null)
+
+            assertNull(sutV3.finishStart(Activity.RESULT_CANCELED, null))
+            assertNull(sutV3.finishStart(intent))
+        }
+
+    @Test
+    fun `finishStart(resultCode, intent) returns null when auth tab is canceled without a session`() {
+        assertNull(sut.finishStart(Activity.RESULT_CANCELED, null))
+    }
+
+    @Test
+    fun `finishStart(resultCode, intent) forwards result from auth launcher when auth tab completes`() =
+        runTest {
+            val sutV3 = makeSutWithUrlScheme()
+            startCheckoutSession(sutV3)
+            val successResult = PayPalFinishStartResult.Success("fake-order-id", "fake-payer-id")
+            every {
+                payPalLauncher.completeCheckoutAuthRequest(intent, "auth state")
+            } returns successResult
+
+            val result = sutV3.finishStart(Activity.RESULT_OK, intent)
+
+            assertSame(successResult, result)
+        }
+
+    @Test
+    fun `finishStart(resultCode, intent) returns null when auth tab completes without an intent`() =
+        runTest {
+            val sutV3 = makeSutWithUrlScheme()
+            startCheckoutSession(sutV3)
+
+            assertNull(sutV3.finishStart(Activity.RESULT_OK, null))
+        }
 
     @Test
     fun `finishStart() with session auth state forwards success result from auth launcher`() =

@@ -1,5 +1,10 @@
 # PayPal Android SDK Release Notes
 
+## Unreleased
+
+* PayPalPayments
+  * Add `PayPalClient.finishStart(resultCode: Int, intent: Intent?)` to complete checkout from an auth tab `ActivityResultLauncher` result. A `RESULT_CANCELED` result returns `PayPalFinishStartResult.Canceled` and ends the session
+
 ## 3.2.0 (2026-11-03)
 
 * Venmo

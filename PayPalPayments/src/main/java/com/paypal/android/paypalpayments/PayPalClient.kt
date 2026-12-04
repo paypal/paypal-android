@@ -319,6 +319,34 @@ class PayPalClient internal constructor(
     }
 
     /**
+     * Completes checkout from an auth tab [ActivityResultLauncher] result. Pass the
+     * `resultCode` and `data` of the `ActivityResult` received by the launcher passed to
+     * [start].
+     *
+     * A [Activity.RESULT_CANCELED] result (the user closed the auth tab) ends the session and
+     * returns [PayPalFinishStartResult.Canceled]. Any other result is handled as in
+     * [finishStart].
+     *
+     * @param resultCode The result code of the auth tab activity result.
+     * @param intent The data of the auth tab activity result.
+     * @return The checkout result, or `null` if there is no checkout session in progress.
+     */
+    fun finishStart(resultCode: Int, intent: Intent?): PayPalFinishStartResult? =
+        if (resultCode == Activity.RESULT_CANCELED) {
+            cancelStart()
+        } else {
+            intent?.let { finishStart(it) }
+        }
+
+    private fun cancelStart(): PayPalFinishStartResult? =
+        sessionStore.authState?.let {
+            val result = PayPalFinishStartResult.Canceled(analyticsEventParams.orderIdOrSetupTokenId)
+            logCheckoutResult(result)
+            sessionStore.clear()
+            result
+        }
+
+    /**
      * After a merchant app has re-entered the foreground following an auth challenge
      * (@see [PayPalClient.start]), call this method to see if a user has
      * successfully authorized a PayPal account as a payment source.

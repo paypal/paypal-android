@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.paypal.android.api.model.Order
 import com.paypal.android.api.model.OrderIntent
 import com.paypal.android.api.model.PaymentMethodSelected
 import com.paypal.android.api.services.SDKSampleServerAPI
@@ -148,6 +147,7 @@ class PayPalCheckoutComposeViewModel @Inject constructor(
     }
 
     fun onFinishStartResult(result: PayPalFinishStartResult) {
+        Log.d(TAG, "finishStart result: $result")
         when (result) {
             is PayPalFinishStartResult.Success ->
                 payPalCheckoutState = ActionState.Success(result)
@@ -162,10 +162,6 @@ class PayPalCheckoutComposeViewModel @Inject constructor(
 
             PayPalFinishStartResult.NoResult -> payPalCheckoutState = ActionState.Idle
         }
-    }
-
-    fun onAuthTabClosed() {
-        payPalCheckoutState = ActionState.Failure(Exception("Cancelled by user"))
     }
 
     fun completeOrder(context: Context) {

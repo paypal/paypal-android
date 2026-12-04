@@ -1,6 +1,5 @@
 package com.paypal.android.paypalpayments.compose
 
-import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -9,28 +8,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import com.paypal.android.paypalpayments.PayPalClient
-
-
+import com.paypal.android.paypalpayments.PayPalFinishStartResult
 
 /**
  * Registers the [ActivityResultLauncher] needed for the PayPal auth tab flow. Pass the result to
  * `PayPalClient.start(activity, orderId, activityResultLauncher, callback)`.
  *
- * @param onResult called with the intent to pass to [PayPalClient.finishStart] when the auth tab
- *   returns to the app.
- * @param onCanceled called when the user closes the auth tab without completing.
+ * The auth tab result, including the user closing the tab, is completed with
+ * [PayPalClient.finishStart] and delivered to [onResult].
+ *
+ * @param payPalClient the client that started the checkout.
+ * @param onResult called with the checkout result when the auth tab returns to the app.
  */
 @Composable
 fun rememberPayPalAuthTabLauncher(
-    onResult: (Intent) -> Unit,
-    onCanceled: () -> Unit,
+    payPalClient: PayPalClient,
+    onResult: (PayPalFinishStartResult) -> Unit,
 ): ActivityResultLauncher<Intent> {
+    val currentClient by rememberUpdatedState(payPalClient)
     val currentOnResult by rememberUpdatedState(onResult)
-    val currentOnCanceled by rememberUpdatedState(onCanceled)
     return rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        when (result.resultCode) {
-            Activity.RESULT_OK -> result.data?.let(currentOnResult)
-            Activity.RESULT_CANCELED -> currentOnCanceled()
-        }
+        currentClient.finishStart(result.resultCode, result.data)?.let(currentOnResult)
     }
 }

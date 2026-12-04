@@ -55,7 +55,7 @@ class PayPalCheckoutViewModel @Inject constructor(
         )
 
     private val payPalDataCollector = PayPalDataCollector(buildCoreConfig())
-    private val paypalClient: PayPalClient = PayPalClient(applicationContext, buildCoreConfig())
+    val paypalClient: PayPalClient = PayPalClient(applicationContext, buildCoreConfig())
 
     val isAuthTabSupported: Boolean
         get() = paypalClient.isAuthTabSupported
@@ -213,31 +213,28 @@ class PayPalCheckoutViewModel @Inject constructor(
     }
 
     fun completeAuthChallenge(intent: Intent) =
-        paypalClient.finishStart(intent)?.let { payPalAuthResult ->
-            when (payPalAuthResult) {
-                is PayPalFinishStartResult.Success -> {
-                    payPalCheckoutState = ActionState.Success(payPalAuthResult)
-                }
+        paypalClient.finishStart(intent)?.let { onFinishStartResult(it) }
 
-                is PayPalFinishStartResult.Canceled -> {
-                    val error = Exception("USER CANCELED")
-                    payPalCheckoutState = ActionState.Failure(error)
-                }
+    fun onFinishStartResult(payPalAuthResult: PayPalFinishStartResult) {
+        when (payPalAuthResult) {
+            is PayPalFinishStartResult.Success -> {
+                payPalCheckoutState = ActionState.Success(payPalAuthResult)
+            }
 
-                is PayPalFinishStartResult.Failure -> {
-                    Log.i(TAG, "Checkout Error: ${payPalAuthResult.error.errorDescription}")
-                    payPalCheckoutState = ActionState.Failure(payPalAuthResult.error)
-                }
+            is PayPalFinishStartResult.Canceled -> {
+                val error = Exception("USER CANCELED")
+                payPalCheckoutState = ActionState.Failure(error)
+            }
 
-                PayPalFinishStartResult.NoResult -> {
-                    // no result; re-enable PayPal button so user can retry
-                    payPalCheckoutState = ActionState.Idle
-                }
+            is PayPalFinishStartResult.Failure -> {
+                Log.i(TAG, "Checkout Error: ${payPalAuthResult.error.errorDescription}")
+                payPalCheckoutState = ActionState.Failure(payPalAuthResult.error)
+            }
+
+            PayPalFinishStartResult.NoResult -> {
+                // no result; re-enable PayPal button so user can retry
+                payPalCheckoutState = ActionState.Idle
             }
         }
-
-    fun onAuthTabClosed() {
-        val error = Exception("Cancelled by user")
-        payPalCheckoutState = ActionState.Failure(error)
     }
 }
