@@ -28,7 +28,7 @@ android {
         targetSdkVersion modules.androidTargetVersion
         versionCode modules.demoAppVersionCode
         versionName modules.sdkVersionName
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner "com.paypal.android.utils.AccessibilityAwareTestRunner"
 
         buildConfigField("String", "CLIENT_ID", paypalProperties["CLIENT_ID"] ?: "\"\"")
 
