@@ -61,26 +61,13 @@ fun PayPalCheckoutView(
     )
 
     OnLifecycleOwnerResumeEffect {
-        val intent = context.getActivityOrNull()?.intent
-        // Handle result via lifecycle only if:
-        // 1. Not using auth tab launcher (user preference), OR
-        // 2. Using auth tab launcher but device doesn't support it (fallback case)
-        if (!uiState.useAuthTabLauncher || !viewModel.isAuthTabSupported) {
-            intent?.let {
-                viewModel.completeAuthChallenge(it)
-            }
+        context.getActivityOrNull()?.intent?.let {
+            viewModel.completeAuthChallenge(it)
         }
     }
 
     OnNewIntentEffect { newIntent ->
-        // Handle result via lifecycle only if:
-        // 1. Not using auth tab launcher (user preference), OR
-        // 2. Using auth tab launcher but device doesn't support it (fallback case)
-        // Check for auth tab support is required to prevent race condition between
-        // completingAuthChallenge from activity result launcher
-        if (!uiState.useAuthTabLauncher || !viewModel.isAuthTabSupported) {
-            viewModel.completeAuthChallenge(newIntent)
-        }
+        viewModel.completeAuthChallenge(newIntent)
     }
 
     val contentPadding = UIConstants.paddingMedium

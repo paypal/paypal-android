@@ -58,9 +58,6 @@ fun PayPalCheckoutComposeView(
     }
 
     val payPalClient = rememberPayPalClient(viewModel.coreConfig)
-    LaunchedEffect(payPalClient) {
-        Log.d(TAG, "Auth tab supported on this device: ${payPalClient.isAuthTabSupported}")
-    }
     val context = LocalContext.current
     val authTabLauncher = rememberPayPalAuthTabLauncher(payPalClient) { result ->
         Log.d(TAG, "Auth tab result: $result")

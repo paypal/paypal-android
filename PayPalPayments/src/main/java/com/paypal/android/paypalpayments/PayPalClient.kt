@@ -86,13 +86,6 @@ class PayPalClient internal constructor(
     // region Public API & Core Flow
 
     /**
-     * Check if the device supports auth tabs for the default browser.
-     * When true, the auth tab launcher flow is available. When false, falls back to custom tabs.
-     */
-    val isAuthTabSupported: Boolean
-        get() = deviceInspector.isAuthTabSupported
-
-    /**
      * Capture instance state for later restoration. This can be useful for recovery during a
      * process kill.
      */
@@ -166,6 +159,19 @@ class PayPalClient internal constructor(
      * When using the auth tab launcher flow, the app link URL passed to [createPayPalSession] must
      * match the success URL in the order's `experience_context` so the auth tab can close
      * automatically on completion.
+     *
+     * **Finishing checkout needs both the launcher and an intent handler.** The buyer's result
+     * reaches your app by one of two paths, and this method's callback only confirms the challenge
+     * was presented:
+     * 1. **Launcher:** if the default browser supports Auth Tabs, the
+     *    result, including the buyer closing the tab, is delivered to [activityResultLauncher].
+     *    Forward it to [finishStart] with `(resultCode, data)`.
+     * 2. **Intent:** if the Auth Tab is not supported (Custom Tab fallback), or checkout switches to
+     *    the PayPal app, the buyer returns through your return link as a new intent. Forward it to
+     *    [finishStart] with `(intent)` from `onNewIntent`.
+     *
+     * Wire up both and call each unconditionally. Only one path delivers a given result, and once a
+     * result is consumed the session is cleared, so the other call returns `null`.
      *
      * @param activity The Activity to launch the PayPal checkout from.
      * @param orderId The id of the order to be approved.
@@ -319,13 +325,17 @@ class PayPalClient internal constructor(
     }
 
     /**
-     * Completes checkout from an auth tab [ActivityResultLauncher] result. Pass the
+     * Completes checkout from an Auth Tab [ActivityResultLauncher] result. Pass the
      * `resultCode` and `data` of the `ActivityResult` received by the launcher passed to
      * [start].
      *
-     * A [Activity.RESULT_CANCELED] result (the user closed the auth tab) ends the session and
-     * returns [PayPalFinishStartResult.Canceled]. Any other result is handled as in
-     * [finishStart].
+     * This covers only the Auth Tab return path. It does not replace the intent handler: when the
+     * browser has no Auth Tab support, or checkout switches to the PayPal app, the result arrives as
+     * an intent and you must also forward it to [finishStart] with `(intent)`.
+     *
+     * A [Activity.RESULT_CANCELED] result (the buyer closed the Auth Tab) ends the session and
+     * returns [PayPalFinishStartResult.Canceled]. This is the only path that can report the buyer
+     * closing the tab. Any other result is handled as in [finishStart] with `(intent)`.
      *
      * @param resultCode The result code of the auth tab activity result.
      * @param intent The data of the auth tab activity result.

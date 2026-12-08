@@ -57,9 +57,6 @@ class PayPalCheckoutViewModel @Inject constructor(
     private val payPalDataCollector = PayPalDataCollector(buildCoreConfig())
     val paypalClient: PayPalClient = PayPalClient(applicationContext, buildCoreConfig())
 
-    val isAuthTabSupported: Boolean
-        get() = paypalClient.isAuthTabSupported
-
     private val _uiState = MutableStateFlow(PayPalUiState())
     val uiState = _uiState.asStateFlow()
 
