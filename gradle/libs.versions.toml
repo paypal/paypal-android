@@ -45,6 +45,12 @@ dokkaVersion = "2.1.0"
 activityKtx = "1.9.3"
 
 [libraries]
+# Published PayPal SDK artifacts; version is supplied by Demo/build.gradle (sdkVersion)
+paypal-cardPayments = { module = "com.paypal.android:card-payments" }
+paypal-fraudProtection = { module = "com.paypal.android:fraud-protection" }
+paypal-paypalPayments = { module = "com.paypal.android:paypal-payments" }
+paypal-paymentButtons = { module = "com.paypal.android:payment-buttons" }
+paypal-venmoPayments = { module = "com.paypal.android:venmo-payments" }
 android-material = { group = "com.google.android.material", name = "material", version.ref = "googleMaterial" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidxAppcompat" }
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "androidxBrowser"}

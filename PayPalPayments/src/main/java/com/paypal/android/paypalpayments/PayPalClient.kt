@@ -458,6 +458,9 @@ class PayPalClient internal constructor(
         }
         val endTime = System.currentTimeMillis()
 
+        val cancelUrl = returnToAppUrlConfig?.let {
+            getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
+        }
         val result = if (activityResultLauncher != null) {
             payPalLauncher.launchWithUrl(
                 uri = launchUri,
@@ -467,6 +470,7 @@ class PayPalClient internal constructor(
                 returnUrlScheme = (returnToAppStrategy as? ReturnToAppStrategy.CustomUrlScheme)?.urlScheme,
                 appLinkUrl = (returnToAppStrategy as? ReturnToAppStrategy.AppLink)?.appLinkUrl,
                 context = activity,
+                cancelUrl = cancelUrl,
             )
         } else {
             payPalLauncher.launchWithUrl(
@@ -475,6 +479,7 @@ class PayPalClient internal constructor(
                 token = token,
                 tokenType = tokenType,
                 returnToAppStrategy = returnToAppStrategy,
+                cancelUrl = cancelUrl,
             )
         }
         logPresentAuthChallengeResult(result, isVault, startTime, endTime)
