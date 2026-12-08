@@ -202,12 +202,6 @@ public final class com/paypal/android/corepayments/UpdateClientConfigVariables$C
 public final class com/paypal/android/corepayments/api/CreateShopperSessionWithAppSwitchEligibilityAPI$Companion {
 }
 
-public final class com/paypal/android/corepayments/browserswitch/AuthTabClient {
-	public fun <init> ()V
-	public final fun launchAuthTab (Lcom/paypal/android/corepayments/browserswitch/ChromeCustomTabOptions;Landroidx/activity/result/ActivityResultLauncher;Ljava/lang/String;Ljava/lang/String;)V
-	public static synthetic fun launchAuthTab$default (Lcom/paypal/android/corepayments/browserswitch/AuthTabClient;Lcom/paypal/android/corepayments/browserswitch/ChromeCustomTabOptions;Landroidx/activity/result/ActivityResultLauncher;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
-}
-
 public final class com/paypal/android/corepayments/common/DeviceInspector$Companion {
 }
 
