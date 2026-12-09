@@ -63,7 +63,7 @@ fun rememberPayPalLauncher(
     ) { result ->
         deliver(
             if (result.resultCode == Activity.RESULT_CANCELED) {
-                client.cancelStart()
+                client.cancel()
             } else {
                 result.data?.let(client::finishStart)
             }

@@ -50,11 +50,9 @@ fun PayPalCheckoutView(
     }
 
     val context = LocalContext.current
-
     OnLifecycleOwnerResumeEffect {
-        context.getActivityOrNull()?.intent?.let {
-            viewModel.completeAuthChallenge(it)
-        }
+        val intent = context.getActivityOrNull()?.intent
+        intent?.let { viewModel.completeAuthChallenge(it) }
     }
 
     OnNewIntentEffect { newIntent ->
@@ -136,12 +134,8 @@ private fun Step1_CreateOrder(uiState: PayPalUiState, viewModel: PayPalCheckoutV
 }
 
 @Composable
-private fun Step2_StartPayPalCheckout(
-    uiState: PayPalUiState,
-    viewModel: PayPalCheckoutViewModel
-) {
+private fun Step2_StartPayPalCheckout(uiState: PayPalUiState, viewModel: PayPalCheckoutViewModel) {
     val context = LocalContext.current
-
     Column(
         verticalArrangement = UIConstants.spacingMedium,
     ) {
@@ -150,11 +144,7 @@ private fun Step2_StartPayPalCheckout(
             defaultTitle = "START CHECKOUT",
             successTitle = "CHECKOUT COMPLETE",
             state = uiState.payPalCheckoutState,
-            onClick = {
-                context.getActivityOrNull()?.let { activity ->
-                    viewModel.startCheckout(activity)
-                }
-            },
+            onClick = { context.getActivityOrNull()?.let { viewModel.startCheckout(it) } },
             modifier = Modifier.fillMaxWidth()
         ) { state ->
             when (state) {

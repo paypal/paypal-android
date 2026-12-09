@@ -18,7 +18,6 @@ import com.paypal.android.fraudprotection.PayPalDataCollector
 import com.paypal.android.fraudprotection.PayPalDataCollectorRequest
 import com.paypal.android.models.OrderRequest
 import com.paypal.android.paypalpayments.PayPalPresentAuthChallengeResult
-import com.paypal.android.paypalpayments.PayPalResultCallback
 import com.paypal.android.paypalpayments.PayPalUserAction
 import com.paypal.android.paypalpayments.PayPalUserIdentity
 import com.paypal.android.paypalpayments.PayPalClient
@@ -54,7 +53,7 @@ class PayPalCheckoutViewModel @Inject constructor(
         )
 
     private val payPalDataCollector = PayPalDataCollector(buildCoreConfig())
-    val paypalClient: PayPalClient = PayPalClient(applicationContext, buildCoreConfig())
+    private val paypalClient: PayPalClient = PayPalClient(applicationContext, buildCoreConfig())
 
     private val _uiState = MutableStateFlow(PayPalUiState())
     val uiState = _uiState.asStateFlow()
@@ -149,9 +148,7 @@ class PayPalCheckoutViewModel @Inject constructor(
             PayPalCheckoutFundingSource.PAYPAL -> PaymentMethodSelected.PAYPAL
         }
 
-    fun startCheckout(
-        activity: ComponentActivity
-    ) {
+    fun startCheckout(activity: ComponentActivity) {
         val orderId = createdOrder?.id
         if (orderId == null) {
             payPalCheckoutState = ActionState.Failure(Exception("Create an order to continue."))
@@ -160,13 +157,10 @@ class PayPalCheckoutViewModel @Inject constructor(
         }
     }
 
-    private fun startCheckoutWithOrderId(
-        activity: ComponentActivity,
-        orderId: String
-    ) {
+    private fun startCheckoutWithOrderId(activity: ComponentActivity, orderId: String) {
         payPalCheckoutState = ActionState.Loading
 
-        val callback = PayPalResultCallback { startResult ->
+        paypalClient.start(activity, orderId) { startResult ->
             when (startResult) {
                 is PayPalPresentAuthChallengeResult.Success -> {
                     // do nothing; wait for user to authenticate PayPal checkout in Chrome Custom Tab
@@ -176,8 +170,6 @@ class PayPalCheckoutViewModel @Inject constructor(
                     payPalCheckoutState = ActionState.Failure(startResult.error)
             }
         }
-
-        paypalClient.start(activity, orderId, callback)
     }
 
     fun completeOrder(context: Context) {
@@ -197,28 +189,26 @@ class PayPalCheckoutViewModel @Inject constructor(
     }
 
     fun completeAuthChallenge(intent: Intent) =
-        paypalClient.finishStart(intent)?.let { onFinishStartResult(it) }
+        paypalClient.finishStart(intent)?.let { payPalAuthResult ->
+            when (payPalAuthResult) {
+                is PayPalFinishStartResult.Success -> {
+                    payPalCheckoutState = ActionState.Success(payPalAuthResult)
+                }
 
-    fun onFinishStartResult(payPalAuthResult: PayPalFinishStartResult) {
-        when (payPalAuthResult) {
-            is PayPalFinishStartResult.Success -> {
-                payPalCheckoutState = ActionState.Success(payPalAuthResult)
-            }
+                is PayPalFinishStartResult.Canceled -> {
+                    val error = Exception("USER CANCELED")
+                    payPalCheckoutState = ActionState.Failure(error)
+                }
 
-            is PayPalFinishStartResult.Canceled -> {
-                val error = Exception("USER CANCELED")
-                payPalCheckoutState = ActionState.Failure(error)
-            }
+                is PayPalFinishStartResult.Failure -> {
+                    Log.i(TAG, "Checkout Error: ${payPalAuthResult.error.errorDescription}")
+                    payPalCheckoutState = ActionState.Failure(payPalAuthResult.error)
+                }
 
-            is PayPalFinishStartResult.Failure -> {
-                Log.i(TAG, "Checkout Error: ${payPalAuthResult.error.errorDescription}")
-                payPalCheckoutState = ActionState.Failure(payPalAuthResult.error)
-            }
-
-            PayPalFinishStartResult.NoResult -> {
-                // no result; re-enable PayPal button so user can retry
-                payPalCheckoutState = ActionState.Idle
+                PayPalFinishStartResult.NoResult -> {
+                    // no result; re-enable PayPal button so user can retry
+                    payPalCheckoutState = ActionState.Idle
+                }
             }
         }
-    }
 }

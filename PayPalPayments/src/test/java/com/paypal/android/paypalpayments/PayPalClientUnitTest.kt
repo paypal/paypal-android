@@ -130,12 +130,12 @@ class PayPalClientUnitTest {
     }
 
     @Test
-    fun `cancelStart() returns canceled result`() =
+    fun `cancel() returns canceled result`() =
         runTest {
             val sutV3 = makeSutWithUrlScheme()
             startCheckoutSession(sutV3)
 
-            val result = sutV3.cancelStart()
+            val result = sutV3.cancel()
 
             assertTrue(result is PayPalFinishStartResult.Canceled)
             assertEquals("fake-order-id", (result as PayPalFinishStartResult.Canceled).orderId)
@@ -143,31 +143,31 @@ class PayPalClientUnitTest {
         }
 
     @Test
-    fun `cancelStart() tracks cancellation analytics`() =
+    fun `cancel() tracks cancellation analytics`() =
         runTest {
             val sutV3 = makeSutWithUrlScheme()
             startCheckoutSession(sutV3)
 
-            sutV3.cancelStart()
+            sutV3.cancel()
 
             verify { analytics.notify(PayPalEvent.CANCELED, any(), any()) }
         }
 
     @Test
-    fun `cancelStart() clears session`() =
+    fun `cancel() clears session`() =
         runTest {
             val sutV3 = makeSutWithUrlScheme()
             startCheckoutSession(sutV3)
 
-            sutV3.cancelStart()
+            sutV3.cancel()
 
-            assertNull(sutV3.cancelStart())
+            assertNull(sutV3.cancel())
             assertNull(sutV3.finishStart(intent))
         }
 
     @Test
-    fun `cancelStart() returns null without a session`() {
-        assertNull(sut.cancelStart())
+    fun `cancel() returns null without a session`() {
+        assertNull(sut.cancel())
     }
 
     @Test

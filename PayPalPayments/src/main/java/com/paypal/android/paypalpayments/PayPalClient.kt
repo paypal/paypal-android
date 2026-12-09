@@ -311,7 +311,7 @@ class PayPalClient internal constructor(
      * @return [PayPalFinishStartResult.Canceled], or `null` if there is no checkout session in progress.
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    fun cancelStart(): PayPalFinishStartResult? =
+    fun cancel(): PayPalFinishStartResult? =
         sessionStore.authState?.let {
             val result = PayPalFinishStartResult.Canceled(analyticsEventParams.orderIdOrSetupTokenId)
             logCheckoutResult(result)
