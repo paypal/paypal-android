@@ -162,9 +162,7 @@ private fun Step2StartCheckout(
                     orderId == null -> viewModel.onMissingOrder()
                     else -> {
                         viewModel.onCheckoutStarting()
-                        payPalLauncher.start(activity, orderId) { result ->
-                            viewModel.onPresentAuthChallengeResult(result)
-                        }
+                        payPalLauncher.start(activity, orderId)
                     }
                 }
             },

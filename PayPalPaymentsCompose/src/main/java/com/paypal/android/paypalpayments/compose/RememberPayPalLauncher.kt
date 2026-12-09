@@ -91,7 +91,7 @@ fun rememberPayPalLauncher(
     }
 
     ReturnLinkEffect { intent -> deliver(client.finishStart(intent)) }
-    return remember(client) { PayPalLauncher(client) }
+    return remember(client) { PayPalLauncher(client, ::deliver) }
 }
 
 /** Reports the host activity's launch intent on each resume, and every later `onNewIntent`. */

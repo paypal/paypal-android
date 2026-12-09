@@ -147,7 +147,7 @@ override fun onNewIntent(intent: Intent) {
 
 ### Optional: Use the Auth Tab launcher (Jetpack Compose)
 
-If the buyer's default browser supports [Auth Tabs](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab), you can present checkout in an Auth Tab that closes itself when the buyer returns. The `PayPalPaymentsCompose` module provides `rememberPayPalLauncher(coreConfig, onResult)`, which owns the `PayPalClient` and the `ActivityResultLauncher`. Use the returned `PayPalLauncher` in place of `PayPalClient` for `createPayPalSession()` and `start()`.
+If the buyer's default browser supports [Auth Tabs](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab), you can present checkout in an Auth Tab that closes itself when the buyer returns. The `PayPalPaymentsCompose` module provides `rememberPayPalLauncher(coreConfig, onResult)`, which owns the `PayPalClient` and the `ActivityResultLauncher`. Use the returned `PayPalLauncher` in place of `PayPalClient` for `createPayPalSession()` and `start(activity, orderId)`. `start()` takes no callback: if checkout cannot be launched (for example `createPayPalSession()` was not called first), `onResult` receives a `PayPalFinishStartResult.Failure`.
 
 `onResult` is the single return path. It receives the result however the buyer comes back: the Auth Tab closing (including the buyer closing the tab, reported as `Canceled`), or, when the browser has no Auth Tab support or checkout switches to the PayPal app, the return link arriving through your activity's `onNewIntent` or launch intent. The SDK listens for that intent itself, so you do not call `finishStart()` or write an `onNewIntent` handler. Your activity must receive the return link (for example `launchMode="singleTop"`).
 
@@ -157,7 +157,7 @@ If the buyer's default browser supports [Auth Tabs](https://developer.chrome.com
 val payPalLauncher = rememberPayPalLauncher(coreConfig) { result -> onCheckoutResult(result) }
 
 // Before checkout: payPalLauncher.createPayPalSession(tokenType, userIdentity, urlConfig)
-// On tap: payPalLauncher.start(activity, orderId, callback)
+// On tap: payPalLauncher.start(activity, orderId)
 ```
 
 See the Demo app's `PayPalCheckoutComposeView` for a complete example.

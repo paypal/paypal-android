@@ -14,7 +14,6 @@ import com.paypal.android.fraudprotection.PayPalDataCollectorRequest
 import com.paypal.android.models.OrderRequest
 import com.paypal.android.paypalpayments.PayPalCheckoutFundingSource
 import com.paypal.android.paypalpayments.PayPalFinishStartResult
-import com.paypal.android.paypalpayments.PayPalPresentAuthChallengeResult
 import com.paypal.android.paypalpayments.PayPalUserAction
 import com.paypal.android.paypalpayments.PayPalUserIdentity
 import com.paypal.android.uishared.enums.StoreInVaultOption
@@ -138,12 +137,6 @@ class PayPalCheckoutComposeViewModel @Inject constructor(
 
     fun onMissingOrder() {
         payPalCheckoutState = ActionState.Failure(Exception("Create an order to continue."))
-    }
-
-    fun onPresentAuthChallengeResult(result: PayPalPresentAuthChallengeResult) {
-        if (result is PayPalPresentAuthChallengeResult.Failure) {
-            payPalCheckoutState = ActionState.Failure(result.error)
-        }
     }
 
     fun onFinishStartResult(result: PayPalFinishStartResult) {
