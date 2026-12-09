@@ -127,7 +127,7 @@ dependencies {
     debugImplementation project(':CardPayments')
     debugImplementation project(':FraudProtection')
     debugImplementation project(':PayPalPayments')
-    debugImplementation project(':PayPalPaymentsCompose')
+    implementation project(':PayPalPaymentsCompose')
     debugImplementation project(':PaymentButtons')
     debugImplementation project(':Venmo')
 

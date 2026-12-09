@@ -80,10 +80,10 @@ class BrowserSwitchClientUnitTest {
         assertTrue(result is BrowserSwitchStartResult.Success)
         verify {
             authTabClient.launchAuthTab(
-                options = ChromeCustomTabOptions(launchUri = "https://example.com/auth".toUri()),
+                launchUri = options.targetUri,
                 activityResultLauncher = activityResultLauncher,
-                appLinkUrl = null,
-                returnUrlScheme = "com.example.app"
+                appLinkUrl = options.appLinkUrl,
+                returnUrlScheme = options.returnUrlScheme
             )
         }
     }
@@ -106,10 +106,10 @@ class BrowserSwitchClientUnitTest {
         assertTrue(result is BrowserSwitchStartResult.Success)
         verify {
             authTabClient.launchAuthTab(
-                options = ChromeCustomTabOptions(launchUri = "https://example.com/auth".toUri()),
+                launchUri = options.targetUri,
                 activityResultLauncher = activityResultLauncher,
-                appLinkUrl = "https://example.com/return",
-                returnUrlScheme = null
+                appLinkUrl = options.appLinkUrl,
+                returnUrlScheme = options.returnUrlScheme
             )
         }
     }

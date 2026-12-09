@@ -3,7 +3,7 @@
 ## Unreleased
 
 * PayPalPayments
-  * Add `PayPalClient.finishStart(resultCode: Int, intent: Intent?)` to complete checkout from an auth tab `ActivityResultLauncher` result. A `RESULT_CANCELED` result returns `PayPalFinishStartResult.Canceled` and ends the session
+  * Add Auth Tab support for PayPal checkout through `PayPalPaymentsCompose`. `rememberPayPalLauncher(coreConfig, onResult)` returns a `PayPalLauncher` that owns the `PayPalClient`, starts checkout in an Auth Tab and reports every result through `onResult`, including the buyer closing the tab as `PayPalFinishStartResult.Canceled` and returns through `onNewIntent` (Custom Tab fallback, PayPal app switch)
   * Fixed cancel detection for PayPal checkout and vault when the merchant's cancel URL path does not contain the word "cancel"; the SDK now matches the redirect against the configured cancel URL
 
 ## 3.2.0 (2026-11-03)

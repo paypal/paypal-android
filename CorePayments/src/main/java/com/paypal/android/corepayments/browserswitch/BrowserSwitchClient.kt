@@ -82,9 +82,8 @@ class BrowserSwitchClient(
             return start(context, options)
         }
 
-        val cctOptions = ChromeCustomTabOptions(launchUri = options.targetUri)
         authTabClient.launchAuthTab(
-            options = cctOptions,
+            launchUri = options.targetUri,
             activityResultLauncher = activityResultLauncher,
             appLinkUrl = options.appLinkUrl,
             returnUrlScheme = options.returnUrlScheme

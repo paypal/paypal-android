@@ -1,6 +1,7 @@
 package com.paypal.android.corepayments.browserswitch
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.RestrictTo
 import androidx.browser.auth.AuthTabIntent
@@ -9,17 +10,17 @@ import androidx.core.net.toUri
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 class AuthTabClient {
     /**
-     * Launches [options] in an Auth Tab. The Auth Tab closes itself when the browser navigates to
+     * Launches [launchUri] in an Auth Tab. The Auth Tab closes itself when the browser navigates to
      * the return URL and delivers the result to [activityResultLauncher].
      *
-     * @param options The URL to open.
+     * @param launchUri The URL to open.
      * @param activityResultLauncher Receives the Auth Tab result. Register it before the activity starts.
      * @param appLinkUrl The App Link return URL. Takes precedence over [returnUrlScheme].
      * @param returnUrlScheme The custom URL scheme return URL, used when [appLinkUrl] has no host and path.
-     * @throws IllegalArgumentException if neither a usable [appLinkUrl] nor [returnUrlScheme] is given.
+     * @throws IllegalArgumentException if neither a usable app link URL nor a return URL scheme is given.
      */
     fun launchAuthTab(
-        options: ChromeCustomTabOptions,
+        launchUri: Uri,
         activityResultLauncher: ActivityResultLauncher<Intent>,
         appLinkUrl: String? = null,
         returnUrlScheme: String? = null
@@ -33,7 +34,7 @@ class AuthTabClient {
             redirectHost != null && redirectPath != null -> {
                 authTabIntent.launch(
                     activityResultLauncher,
-                    options.launchUri,
+                    launchUri,
                     redirectHost,
                     redirectPath
                 )
@@ -42,7 +43,7 @@ class AuthTabClient {
             returnUrlScheme != null -> {
                 authTabIntent.launch(
                     activityResultLauncher,
-                    options.launchUri,
+                    launchUri,
                     returnUrlScheme
                 )
             }

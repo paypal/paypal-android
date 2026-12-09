@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
+import androidx.annotation.RestrictTo
 import androidx.core.net.toUri
 import com.paypal.android.corepayments.BrowserSwitchRequestCodes
 import com.paypal.android.corepayments.CaptureDeepLinkResult
@@ -19,20 +20,25 @@ import com.paypal.android.paypalpayments.errors.PayPalError
 import org.json.JSONObject
 
 private const val METADATA_KEY_CANCEL_URL = "cancel_url"
+private const val METADATA_KEY_ORDER_ID = "order_id"
+private const val METADATA_KEY_SETUP_TOKEN_ID = "setup_token_id"
+private const val URL_PARAM_APPROVAL_SESSION_ID = "approval_session_id"
 
-// TODO: consider renaming PayPalLauncher to PayPalAuthChallengeLauncher
-internal class PayPalLauncher(
-    private val browserSwitchClient: BrowserSwitchClient
+/**
+ * Launches the PayPal auth challenge. When [activityResultLauncher] is set, the challenge opens in an
+ * Auth Tab and the result is delivered to it (falling back to a Custom Tab when the default browser
+ * doesn't support Auth Tabs); otherwise it opens in a Custom Tab and returns through `onNewIntent`.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+class PayPalAuthChallengeLauncher internal constructor(
+    private val browserSwitchClient: BrowserSwitchClient,
+    private val activityResultLauncher: ActivityResultLauncher<Intent>? = null,
 ) {
 
-    constructor(context: Context) : this(BrowserSwitchClient(context))
-
-    companion object {
-        private const val METADATA_KEY_ORDER_ID = "order_id"
-        private const val METADATA_KEY_SETUP_TOKEN_ID = "setup_token_id"
-
-        private const val URL_PARAM_APPROVAL_SESSION_ID = "approval_session_id"
-    }
+    constructor(
+        context: Context,
+        activityResultLauncher: ActivityResultLauncher<Intent>? = null,
+    ) : this(BrowserSwitchClient(context), activityResultLauncher)
 
     fun launchWithUrl(
         context: Context,
@@ -42,50 +48,23 @@ internal class PayPalLauncher(
         returnToAppStrategy: ReturnToAppStrategy,
         cancelUrl: String?,
     ): PayPalPresentAuthChallengeResult {
-        val metadata = getMetadata(token, tokenType, cancelUrl)
-        val options = BrowserSwitchOptions(
-            targetUri = uri,
-            requestCode = getRequestCode(tokenType),
-            returnUrlScheme = (returnToAppStrategy as? ReturnToAppStrategy.CustomUrlScheme)?.urlScheme,
-            appLinkUrl = (returnToAppStrategy as? ReturnToAppStrategy.AppLink)?.appLinkUrl,
-            metadata = metadata
-        )
+        val options = getBrowserSwitchOptions(uri, token, tokenType, returnToAppStrategy, cancelUrl)
         return launchBrowserSwitch(context, options)
     }
 
-    fun launchWithUrl(
+    private fun getBrowserSwitchOptions(
         uri: Uri,
         token: String,
         tokenType: TokenType,
-        activityResultLauncher: ActivityResultLauncher<Intent>,
-        returnUrlScheme: String?,
-        appLinkUrl: String?,
-        context: Context,
+        returnToAppStrategy: ReturnToAppStrategy,
         cancelUrl: String?,
-    ): PayPalPresentAuthChallengeResult {
-        val metadata = getMetadata(token, tokenType, cancelUrl)
-        val options = BrowserSwitchOptions(
-            targetUri = uri,
-            requestCode = getRequestCode(tokenType),
-            returnUrlScheme = returnUrlScheme,
-            appLinkUrl = appLinkUrl,
-            metadata = metadata
-        )
-
-        val result = browserSwitchClient.start(activityResultLauncher, options, context)
-
-        return when (result) {
-            is BrowserSwitchStartResult.Success -> {
-                val pendingState = BrowserSwitchPendingState(options)
-                PayPalPresentAuthChallengeResult.Success(pendingState.toBase64EncodedJSON())
-            }
-
-            is BrowserSwitchStartResult.Failure -> {
-                val error = PayPalError.browserSwitchError(result.error)
-                PayPalPresentAuthChallengeResult.Failure(error)
-            }
-        }
-    }
+    ) = BrowserSwitchOptions(
+        targetUri = uri,
+        requestCode = getRequestCode(tokenType),
+        returnUrlScheme = (returnToAppStrategy as? ReturnToAppStrategy.CustomUrlScheme)?.urlScheme,
+        appLinkUrl = (returnToAppStrategy as? ReturnToAppStrategy.AppLink)?.appLinkUrl,
+        metadata = getMetadata(token, tokenType, cancelUrl)
+    )
 
     private fun getRequestCode(tokenType: TokenType): Int {
         return when (tokenType) {
@@ -108,11 +87,16 @@ internal class PayPalLauncher(
         if (!cancelUrl.isNullOrBlank()) put(METADATA_KEY_CANCEL_URL, cancelUrl)
     }
 
+    private fun startBrowserSwitch(context: Context, options: BrowserSwitchOptions) =
+        activityResultLauncher
+            ?.let { browserSwitchClient.start(it, options, context) }
+            ?: browserSwitchClient.start(context, options)
+
     private fun launchBrowserSwitch(
         context: Context,
         options: BrowserSwitchOptions
     ): PayPalPresentAuthChallengeResult =
-        when (val startResult = browserSwitchClient.start(context, options)) {
+        when (val startResult = startBrowserSwitch(context, options)) {
             is BrowserSwitchStartResult.Success -> {
                 val pendingState = BrowserSwitchPendingState(options)
                 PayPalPresentAuthChallengeResult.Success(pendingState.toBase64EncodedJSON())

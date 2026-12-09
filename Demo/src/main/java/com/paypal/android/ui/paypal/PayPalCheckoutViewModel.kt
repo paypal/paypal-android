@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.paypal.android.DemoConstants
@@ -70,12 +69,6 @@ class PayPalCheckoutViewModel @Inject constructor(
         get() = _uiState.value.shouldVaultOption
         set(value) {
             _uiState.update { it.copy(shouldVaultOption = value) }
-        }
-
-    var useAuthTabLauncher: Boolean
-        get() = _uiState.value.useAuthTabLauncher
-        set(value) {
-            _uiState.update { it.copy(useAuthTabLauncher = value) }
         }
 
     private var createOrderState
@@ -157,21 +150,19 @@ class PayPalCheckoutViewModel @Inject constructor(
         }
 
     fun startCheckout(
-        activity: ComponentActivity,
-        activityResultLauncher: ActivityResultLauncher<Intent>?
+        activity: ComponentActivity
     ) {
         val orderId = createdOrder?.id
         if (orderId == null) {
             payPalCheckoutState = ActionState.Failure(Exception("Create an order to continue."))
         } else {
-            startCheckoutWithOrderId(activity, orderId, activityResultLauncher)
+            startCheckoutWithOrderId(activity, orderId)
         }
     }
 
     private fun startCheckoutWithOrderId(
         activity: ComponentActivity,
-        orderId: String,
-        activityResultLauncher: ActivityResultLauncher<Intent>?
+        orderId: String
     ) {
         payPalCheckoutState = ActionState.Loading
 
@@ -186,11 +177,7 @@ class PayPalCheckoutViewModel @Inject constructor(
             }
         }
 
-        if (useAuthTabLauncher && activityResultLauncher != null) {
-            paypalClient.start(activity, orderId, activityResultLauncher, callback)
-        } else {
-            paypalClient.start(activity, orderId, callback)
-        }
+        paypalClient.start(activity, orderId, callback)
     }
 
     fun completeOrder(context: Context) {

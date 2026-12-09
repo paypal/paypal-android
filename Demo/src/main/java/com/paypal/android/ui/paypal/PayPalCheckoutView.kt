@@ -1,7 +1,5 @@
 package com.paypal.android.ui.paypal
 
-import android.content.Intent
-import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +21,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paypal.android.R
-import com.paypal.android.paypalpayments.compose.rememberPayPalAuthTabLauncher
 import com.paypal.android.uishared.components.ActionButtonColumn
 import com.paypal.android.uishared.components.AmountForm
-import com.paypal.android.uishared.components.BooleanOptionList
 import com.paypal.android.uishared.components.CreateOrderForm
 import com.paypal.android.uishared.components.EnumOptionList
 import com.paypal.android.uishared.components.ErrorView
@@ -55,11 +51,6 @@ fun PayPalCheckoutView(
 
     val context = LocalContext.current
 
-    val activityResultLauncher = rememberPayPalAuthTabLauncher(
-        payPalClient = viewModel.paypalClient,
-        onResult = { viewModel.onFinishStartResult(it) }
-    )
-
     OnLifecycleOwnerResumeEffect {
         context.getActivityOrNull()?.intent?.let {
             viewModel.completeAuthChallenge(it)
@@ -80,7 +71,7 @@ fun PayPalCheckoutView(
     ) {
         Step1_CreateOrder(uiState, viewModel)
         if (uiState.isCreateOrderSuccessful) {
-            Step2_StartPayPalCheckout(uiState, viewModel, activityResultLauncher)
+            Step2_StartPayPalCheckout(uiState, viewModel)
         }
         if (uiState.isPayPalCheckoutSuccessful) {
             Step3_CompleteOrder(uiState, viewModel)
@@ -147,8 +138,7 @@ private fun Step1_CreateOrder(uiState: PayPalUiState, viewModel: PayPalCheckoutV
 @Composable
 private fun Step2_StartPayPalCheckout(
     uiState: PayPalUiState,
-    viewModel: PayPalCheckoutViewModel,
-    activityResultLauncher: ActivityResultLauncher<Intent>
+    viewModel: PayPalCheckoutViewModel
 ) {
     val context = LocalContext.current
 
@@ -156,20 +146,13 @@ private fun Step2_StartPayPalCheckout(
         verticalArrangement = UIConstants.spacingMedium,
     ) {
         StepHeader(stepNumber = 2, title = stringResource(R.string.launch_paypal))
-        BooleanOptionList(
-            title = "Use Auth Tab Launcher",
-            selectedOption = uiState.useAuthTabLauncher,
-            onSelectedOptionChange = { value -> viewModel.useAuthTabLauncher = value },
-            modifier = Modifier.fillMaxWidth()
-        )
         ActionButtonColumn(
             defaultTitle = "START CHECKOUT",
             successTitle = "CHECKOUT COMPLETE",
             state = uiState.payPalCheckoutState,
             onClick = {
                 context.getActivityOrNull()?.let { activity ->
-                    val launcher = if (uiState.useAuthTabLauncher) activityResultLauncher else null
-                    viewModel.startCheckout(activity, launcher)
+                    viewModel.startCheckout(activity)
                 }
             },
             modifier = Modifier.fillMaxWidth()

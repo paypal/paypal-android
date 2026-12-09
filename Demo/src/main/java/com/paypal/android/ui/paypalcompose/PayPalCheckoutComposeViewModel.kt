@@ -30,8 +30,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Holds demo state only. The PayPalClient and auth tab launcher are owned by the composable via
- * `rememberPayPalClient` / `rememberPayPalAuthTabLauncher`.
+ * Holds demo state only. The auth tab launcher, which owns the PayPalClient, is created by the
+ * composable via `rememberPayPalLauncher`.
  */
 @HiltViewModel
 class PayPalCheckoutComposeViewModel @Inject constructor(

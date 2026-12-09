@@ -145,62 +145,22 @@ override fun onNewIntent(intent: Intent) {
 }
 ```
 
-### Optional: Use the Auth Tab launcher
+### Optional: Use the Auth Tab launcher (Jetpack Compose)
 
-If the buyer's default browser supports [Auth Tabs](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab), you can present checkout in an Auth Tab that closes itself when the buyer returns, by passing an `ActivityResultLauncher` to `start()`. The Auth Tab is a **second return path in addition to Step 5, not a replacement for it.** You need both:
+If the buyer's default browser supports [Auth Tabs](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab), you can present checkout in an Auth Tab that closes itself when the buyer returns. The `PayPalPaymentsCompose` module provides `rememberPayPalLauncher(coreConfig, onResult)`, which owns the `PayPalClient` and the `ActivityResultLauncher`. Use the returned `PayPalLauncher` in place of `PayPalClient` for `createPayPalSession()` and `start()`.
 
-| Path | When the buyer returns this way | You forward it with |
-|---|---|---|
-| **Launcher** | The default browser supports Auth Tabs. Includes the buyer closing the tab, which is reported as `Canceled`. | `finishStart(resultCode, data)` from the launcher's result callback |
-| **Intent** | The browser does not support Auth Tabs, so the SDK falls back to a Custom Tab, or checkout switches to the PayPal app. The buyer comes back through your return link. | `finishStart(intent)` from `onNewIntent` (Step 5) |
+`onResult` is the single return path. It receives the result however the buyer comes back: the Auth Tab closing (including the buyer closing the tab, reported as `Canceled`), or, when the browser has no Auth Tab support or checkout switches to the PayPal app, the return link arriving through your activity's `onNewIntent` or launch intent. The SDK listens for that intent itself, so you do not call `finishStart()` or write an `onNewIntent` handler. Your activity must receive the return link (for example `launchMode="singleTop"`).
 
-Which path delivers the result depends on the buyer's device and eligibility, which you can't know when you call `start()`. If you only wire up the launcher, buyers on browsers without Auth Tab support (and app-switch buyers) finish checkout but your app never learns the result. If you only wire up `onNewIntent`, Auth Tab buyers return to your app but the result goes to the launcher and is lost, and a buyer who closes the tab is never reported as `Canceled`.
-
-Call both `finishStart()` overloads unconditionally. Only one path delivers a given result, and once it is consumed the SDK clears the session, so the other call returns `null`. The App Link URL passed to `createPayPalSession()` must match the success URL in the order's `experience_context` so the Auth Tab can close automatically.
-
-#### Jetpack Compose (recommended)
-
-The `PayPalPaymentsCompose` module provides `rememberPayPalClient()` and `rememberPayPalAuthTabLauncher()`. The launcher handles the Auth Tab path and calls `finishStart(resultCode, data)` for you. You still add the intent path with an `onNewIntent` listener:
+**Requirement:** `rememberPayPalLauncher` must be called from a `ComponentActivity` (for example one that calls `setContent`), which provides the `ActivityResultRegistryOwner` it needs. In any other host, composition fails with `IllegalStateException: No ActivityResultRegistryOwner was provided via LocalActivityResultRegistryOwner`. If you provide your own owner that isn't a `ComponentActivity`, Auth Tab results still arrive but return links from the Custom Tab fallback and the PayPal app are never delivered. The App Link URL passed to `createPayPalSession()` must match the success URL in the order's `experience_context` so the Auth Tab can close automatically.
 
 ```kotlin
-val payPalClient = rememberPayPalClient(coreConfig)
-val activityResultLauncher = rememberPayPalAuthTabLauncher(payPalClient) { result -> onCheckoutResult(result) }
+val payPalLauncher = rememberPayPalLauncher(coreConfig) { result -> onCheckoutResult(result) }
 
-// Intent path: Custom Tab fallback and PayPal app switch. Required in addition to the launcher.
-val activity = LocalContext.current as ComponentActivity
-DisposableEffect(activity, payPalClient) {
-    val listener = Consumer<Intent> { intent ->
-        payPalClient.finishStart(intent)?.let { onCheckoutResult(it) }
-    }
-    activity.addOnNewIntentListener(listener)
-    onDispose { activity.removeOnNewIntentListener(listener) }
-}
-
-// On tap: payPalClient.start(activity, orderId, activityResultLauncher, callback)
+// Before checkout: payPalLauncher.createPayPalSession(tokenType, userIdentity, urlConfig)
+// On tap: payPalLauncher.start(activity, orderId, callback)
 ```
 
 See the Demo app's `PayPalCheckoutComposeView` for a complete example.
-
-#### Activity (View-based UI)
-
-```kotlin
-// 1. Register the launcher before the activity starts (a property initializer or onCreate).
-private val activityResultLauncher = registerForActivityResult(
-    ActivityResultContracts.StartActivityForResult()
-) { result ->
-    checkoutClient.finishStart(result.resultCode, result.data)?.let { handleCheckoutResult(it) }
-}
-
-// 2. Pass it to start().
-checkoutClient.start(activity = this, orderId = orderId, activityResultLauncher = activityResultLauncher, callback = callback)
-
-// 3. Keep the intent path from Step 5.
-override fun onNewIntent(intent: Intent) {
-    super.onNewIntent(intent)
-    setIntent(intent)
-    checkoutClient.finishStart(intent)?.let { handleCheckoutResult(it) }
-}
-```
 
 ### Step 6: Capture the order
 
@@ -316,7 +276,6 @@ Dedicated buttons exist — `PayLaterButton` and `PayPalCreditButton` (`payment-
 | --- | --- | --- | --- |
 | `start()` / `vault()` callback | `PayPalPresentAuthChallengeResult` | `Success` / `Failure(error)` | `Success` only confirms the challenge launched. `Failure` means checkout/vault never launched — show the error. `SESSION_NOT_STARTED` means `createPayPalSession()` was not called before `start()` / `vault()` — fix the ordering. |
 | `finishStart(intent)` | `PayPalFinishStartResult?` | `Success(orderId?, payerId?)` / `Canceled(orderId?)` / `Failure(error, orderId?)` / `NoResult` / `null` | Success: capture the order if `orderId` is present. Canceled: return the buyer to your checkout screen; `orderId` is included when available; no charge was made. Failure: show an error; `orderId` is included when available. `NoResult`: the intent was not a PayPal return — ignore it. `null`: `finishStart()` was called with no matching `start()`/`vault()` call in this process — ignore it. |
-| `finishStart(resultCode, intent)` | `PayPalFinishStartResult?` | Same variants as `finishStart(intent)`; `RESULT_CANCELED` (buyer closed the Auth Tab) returns `Canceled` | Auth Tab launcher path only. Call it from the launcher's result callback, in addition to `finishStart(intent)` for the intent path. See [Optional: Use the Auth Tab launcher](#optional-use-the-auth-tab-launcher). |
 | `finishVault(intent)` | `PayPalFinishVaultResult?` | `Success(approvalSessionId)` / `Canceled` / `Failure(error)` / `NoResult` / `null` | Success: store the returned `approvalSessionId`. Canceled: return the buyer to your save screen. Failure: show an error. `NoResult`: the intent was not a PayPal return — ignore it. `null`: same as above — no matching `start()`/`vault()` call in this process. |
 
 ## Best practices

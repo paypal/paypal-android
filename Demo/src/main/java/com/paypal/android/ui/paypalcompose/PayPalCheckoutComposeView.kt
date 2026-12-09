@@ -1,8 +1,6 @@
 package com.paypal.android.ui.paypalcompose
 
-import android.content.Intent
 import android.util.Log
-import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,9 +20,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paypal.android.R
 import com.paypal.android.corepayments.model.TokenType
 import com.paypal.android.DemoConstants
-import com.paypal.android.paypalpayments.PayPalClient
-import com.paypal.android.paypalpayments.compose.rememberPayPalAuthTabLauncher
-import com.paypal.android.paypalpayments.compose.rememberPayPalClient
+import com.paypal.android.paypalpayments.compose.PayPalLauncher
+import com.paypal.android.paypalpayments.compose.rememberPayPalLauncher
 import com.paypal.android.ui.paypal.PayPalCheckoutResultView
 import com.paypal.android.ui.paypal.PayPalUiState
 import com.paypal.android.uishared.components.ActionButtonColumn
@@ -38,8 +35,6 @@ import com.paypal.android.uishared.components.StepHeader
 import com.paypal.android.uishared.components.StoreInVaultOptionForm
 import com.paypal.android.uishared.state.ActionState
 import com.paypal.android.uishared.state.CompletedActionState
-import com.paypal.android.utils.OnLifecycleOwnerResumeEffect
-import com.paypal.android.utils.OnNewIntentEffect
 import com.paypal.android.utils.UIConstants
 import com.paypal.android.utils.getActivityOrNull
 
@@ -57,29 +52,10 @@ fun PayPalCheckoutComposeView(
         }
     }
 
-    val payPalClient = rememberPayPalClient(viewModel.coreConfig)
     val context = LocalContext.current
-    val authTabLauncher = rememberPayPalAuthTabLauncher(payPalClient) { result ->
-        Log.d(TAG, "Auth tab result: $result")
+    val payPalLauncher = rememberPayPalLauncher(viewModel.coreConfig) { result ->
+        Log.d(TAG, "Checkout result: $result")
         viewModel.onFinishStartResult(result)
-    }
-
-    // Browsers without auth tab support return the result as a deep link instead of through the
-    // launcher. finishStart is a no-op once a result has been consumed, so handling both is safe.
-    OnLifecycleOwnerResumeEffect {
-        context.getActivityOrNull()?.intent?.let { intent ->
-            payPalClient.finishStart(intent)?.let { result ->
-                Log.d(TAG, "Deep link on resume handled: $result")
-                viewModel.onFinishStartResult(result)
-            }
-        }
-    }
-    OnNewIntentEffect { intent ->
-        Log.d(TAG, "onNewIntent received: ${intent.data}")
-        payPalClient.finishStart(intent)?.let { result ->
-            Log.d(TAG, "Deep link on new intent handled: $result")
-            viewModel.onFinishStartResult(result)
-        }
     }
 
     val contentPadding = UIConstants.paddingMedium
@@ -90,9 +66,9 @@ fun PayPalCheckoutComposeView(
             .padding(horizontal = contentPadding)
             .verticalScroll(scrollState)
     ) {
-        Step1CreateOrder(uiState, viewModel, payPalClient)
+        Step1CreateOrder(uiState, viewModel, payPalLauncher)
         if (uiState.isCreateOrderSuccessful) {
-            Step2StartCheckout(uiState, viewModel, payPalClient, authTabLauncher)
+            Step2StartCheckout(uiState, viewModel, payPalLauncher)
         }
         if (uiState.isPayPalCheckoutSuccessful) {
             Step3CompleteOrder(uiState, viewModel)
@@ -105,7 +81,7 @@ fun PayPalCheckoutComposeView(
 private fun Step1CreateOrder(
     uiState: PayPalUiState,
     viewModel: PayPalCheckoutComposeViewModel,
-    payPalClient: PayPalClient
+    payPalLauncher: PayPalLauncher
 ) {
     Column(verticalArrangement = UIConstants.spacingMedium) {
         StepHeader(stepNumber = 1, title = "Create an Order")
@@ -147,7 +123,7 @@ private fun Step1CreateOrder(
             successTitle = "ORDER CREATED",
             state = uiState.createOrderState,
             onClick = {
-                payPalClient.createPayPalSession(
+                payPalLauncher.createPayPalSession(
                     tokenType = TokenType.ORDER_ID,
                     userIdentity = uiState.userIdentity,
                     urlConfig = DemoConstants.returnToAppUrlConfig,
@@ -169,8 +145,7 @@ private fun Step1CreateOrder(
 private fun Step2StartCheckout(
     uiState: PayPalUiState,
     viewModel: PayPalCheckoutComposeViewModel,
-    payPalClient: PayPalClient,
-    authTabLauncher: ActivityResultLauncher<Intent>
+    payPalLauncher: PayPalLauncher
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = UIConstants.spacingMedium) {
@@ -187,7 +162,7 @@ private fun Step2StartCheckout(
                     orderId == null -> viewModel.onMissingOrder()
                     else -> {
                         viewModel.onCheckoutStarting()
-                        payPalClient.start(activity, orderId, authTabLauncher) { result ->
+                        payPalLauncher.start(activity, orderId) { result ->
                             viewModel.onPresentAuthChallengeResult(result)
                         }
                     }
