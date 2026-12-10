@@ -25,6 +25,10 @@ jobs:
         with:
           path: |
             ${{ github.workspace }}/build/reports/kover/report.xml
+            ${{ github.workspace }}/CorePayments/build/reports/kover/report.xml
+            ${{ github.workspace }}/CardPayments/build/reports/kover/report.xml
+            ${{ github.workspace }}/PayPalPayments/build/reports/kover/report.xml
+            ${{ github.workspace }}/FraudProtection/build/reports/kover/report.xml
           title: Code Coverage
           update-comment: true
           coverage-counter-type: LINE
