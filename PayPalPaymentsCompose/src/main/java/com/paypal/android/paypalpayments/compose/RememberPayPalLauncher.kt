@@ -70,25 +70,20 @@ fun rememberPayPalLauncher(
         )
     }
 
+    fun createClient() = PayPalClient(
+        context,
+        coreConfig,
+        PayPalAuthChallengeLauncher(context, activityResultLauncher),
+    )
+
     client = rememberSaveable(
         coreConfig,
         saver = Saver(
             save = { it.instanceState },
-            restore = {
-                PayPalClient(
-                    context,
-                    coreConfig,
-                    PayPalAuthChallengeLauncher(context, activityResultLauncher),
-                ).apply { restore(it) }
-            },
+            restore = { createClient().apply { restore(it) } },
         ),
-    ) {
-        PayPalClient(
-            context,
-            coreConfig,
-            PayPalAuthChallengeLauncher(context, activityResultLauncher),
-        )
-    }
+        init = ::createClient,
+    )
 
     ReturnLinkEffect { intent -> deliver(client.finishStart(intent)) }
     return remember(client) { PayPalLauncher(client, ::deliver) }

@@ -69,19 +69,7 @@ class PayPalClient internal constructor(
     constructor(
         context: Context,
         configuration: CoreConfig
-    ) : this(
-        analytics = PayPalAnalytics(AnalyticsService(context.applicationContext, configuration)),
-        authChallengeLauncher = PayPalAuthChallengeLauncher(context),
-        sessionStore = PayPalSessionStore(),
-        deviceInspector = DeviceInspector(context),
-        coreConfig = configuration,
-        createShopperSessionAPI = CreateShopperSessionWithAppSwitchEligibilityAPI(
-            configuration,
-            context.applicationContext,
-        ),
-        getReturnToAppStrategyUseCase = GetReturnToAppStrategyUseCase(context.applicationContext),
-        getEffectiveReturnUrlConfigUseCase = GetEffectiveReturnUrlConfigUseCase(),
-    )
+    ) : this(context, configuration, PayPalAuthChallengeLauncher(context))
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     constructor(
