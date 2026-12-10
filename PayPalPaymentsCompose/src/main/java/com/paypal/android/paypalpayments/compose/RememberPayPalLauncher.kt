@@ -19,30 +19,37 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.paypal.android.corepayments.CoreConfig
-import com.paypal.android.paypalpayments.PayPalAuthChallengeLauncher
+import com.paypal.android.paypalpayments.PayPalAuthChallengeHandler
 import com.paypal.android.paypalpayments.PayPalClient
 import com.paypal.android.paypalpayments.PayPalFinishStartResult
 
 /**
- * Creates and remembers a [PayPalLauncher] for the given [coreConfig]. A new launcher is
- * created only if [coreConfig] changes. The in-flight checkout session survives configuration
- * changes and process death.
+ * Creates and remembers a [PayPalLauncher] that starts PayPal checkout and reports the outcome
+ * to [onResult]. A new launcher is created only when [coreConfig] changes. The in-flight checkout
+ * session survives configuration changes and process death.
  *
- * [onResult] is the single return path for every outcome, however the buyer comes back: the Auth
- * Tab closing (including the buyer dismissing it, reported as `Canceled`), or, when the browser
- * has no Auth Tab support or checkout switches to the PayPal app, the return link arriving through
- * the host activity's `onNewIntent` or its launch intent. The activity must receive the return
- * link (for example `launchMode="singleTop"`). Returns that arrive while the calling composable is
- * not in composition are not delivered.
+ * ## Result delivery
+ * [onResult] is the single return path for every outcome, regardless of how the buyer returns:
+ * - **Auth Tab** (when the default browser supports it): [onResult] is called when the Auth Tab
+ *   closes. If the buyer dismisses the Auth Tab without completing checkout, the result is
+ *   [PayPalFinishStartResult.Canceled].
+ * - **Custom Tab fallback or PayPal app switch**: [onResult] is called when the return link
+ *   reaches the host activity, either through `onNewIntent` or as its launch intent.
  *
- * The host must be a [ComponentActivity] (for example one that calls `setContent`), which provides
- * the `LocalActivityResultRegistryOwner` this function reads. Without one
- * composition throws `IllegalStateException: No ActivityResultRegistryOwner was provided via
- * LocalActivityResultRegistryOwner`. If the owner is not a [ComponentActivity], Auth Tab results
- * are still delivered but return links (Custom Tab fallback, PayPal app switch) are not.
+ * ## Requirements
+ * - The host activity must be a [ComponentActivity], for example one that calls `setContent`.
+ *   Compose provides the `LocalActivityResultRegistryOwner` this function reads. If the owner
+ *   is not a [ComponentActivity], Auth Tab results are still delivered, but return links
+ *   (Custom Tab fallback, PayPal app switch) are not.
+ * - The host activity must be able to receive the return link, for example with
+ *   `launchMode="singleTop"`.
+ *
+ * ## Limitations
+ * Results that arrive while the calling composable is not in composition are not delivered.
  *
  * @param coreConfig the configuration used to create the underlying [PayPalClient].
  * @param onResult called with the checkout result once the buyer returns to the app.
+ * @return a [PayPalLauncher] used to start checkout.
  */
 @Composable
 fun rememberPayPalLauncher(
@@ -73,7 +80,7 @@ fun rememberPayPalLauncher(
     fun createClient() = PayPalClient(
         context,
         coreConfig,
-        PayPalAuthChallengeLauncher(context, activityResultLauncher),
+        PayPalAuthChallengeHandler(context, activityResultLauncher),
     )
 
     client = rememberSaveable(
@@ -85,13 +92,13 @@ fun rememberPayPalLauncher(
         init = ::createClient,
     )
 
-    ReturnLinkEffect { intent -> deliver(client.finishStart(intent)) }
+    HandleReturnToAppEffect { intent -> deliver(client.finishStart(intent)) }
     return remember(client) { PayPalLauncher(client, ::deliver) }
 }
 
 /** Reports the host activity's launch intent on each resume, and every later `onNewIntent`. */
 @Composable
-private fun ReturnLinkEffect(onReturnLink: (Intent) -> Unit) {
+private fun HandleReturnToAppEffect(onReturnLink: (Intent) -> Unit) {
     val activity = LocalActivityResultRegistryOwner.current as? ComponentActivity ?: return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentOnReturnLink by rememberUpdatedState(onReturnLink)

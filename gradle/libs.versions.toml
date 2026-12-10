@@ -27,7 +27,7 @@ json = "20220320"
 jsonAssert = "1.4.0"
 junit = "4.13.2"
 testParameterInjector = "1.16"
-kotlinVersion = "2.0.21"
+kotlinVersion = "1.9.24"
 kotlinxAndroidCoroutinesTest = "1.6.1"
 kotlinxSerialization = "1.6.3"
 kotlinxCoroutinesAndroid = "1.6.1"
@@ -114,6 +114,5 @@ kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlinVers
 kotlinKapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlinVersion" }
 kotlinParcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlinVersion" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlinVersion" }
-kotlinComposeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlinVersion" }
 binaryCompatibilityValidator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "binaryCompatibilityValidator" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokkaVersion"}

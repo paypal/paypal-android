@@ -30,7 +30,7 @@ private const val URL_PARAM_APPROVAL_SESSION_ID = "approval_session_id"
  * doesn't support Auth Tabs); otherwise it opens in a Custom Tab and returns through `onNewIntent`.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-class PayPalAuthChallengeLauncher internal constructor(
+class PayPalAuthChallengeHandler internal constructor(
     private val browserSwitchClient: BrowserSwitchClient,
     private val activityResultLauncher: ActivityResultLauncher<Intent>? = null,
 ) {
@@ -39,6 +39,9 @@ class PayPalAuthChallengeLauncher internal constructor(
         context: Context,
         activityResultLauncher: ActivityResultLauncher<Intent>? = null,
     ) : this(BrowserSwitchClient(context), activityResultLauncher)
+
+    val isAuthTabSupported: Boolean
+        get() = browserSwitchClient.isAuthTabSupported
 
     fun launchWithUrl(
         context: Context,

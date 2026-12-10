@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
 )
 class PayPalClient internal constructor(
     private val analytics: PayPalAnalytics,
-    private val authChallengeLauncher: PayPalAuthChallengeLauncher,
+    private val authChallengeHandler: PayPalAuthChallengeHandler,
     private val sessionStore: PayPalSessionStore,
     private val deviceInspector: DeviceInspector,
     private val coreConfig: CoreConfig,
@@ -69,16 +69,16 @@ class PayPalClient internal constructor(
     constructor(
         context: Context,
         configuration: CoreConfig
-    ) : this(context, configuration, PayPalAuthChallengeLauncher(context))
+    ) : this(context, configuration, PayPalAuthChallengeHandler(context))
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     constructor(
         context: Context,
         configuration: CoreConfig,
-        authChallengeLauncher: PayPalAuthChallengeLauncher,
+        authChallengeHandler: PayPalAuthChallengeHandler,
     ) : this(
         analytics = PayPalAnalytics(AnalyticsService(context.applicationContext, configuration)),
-        authChallengeLauncher = authChallengeLauncher,
+        authChallengeHandler = authChallengeHandler,
         sessionStore = PayPalSessionStore(),
         deviceInspector = DeviceInspector(context),
         coreConfig = configuration,
@@ -319,7 +319,7 @@ class PayPalClient internal constructor(
         sessionStore.authState?.let { authState ->
             analyticsEventParams = analyticsEventParams.copy(url = intent.data?.toString())
             analytics.notify(PayPalEvent.HANDLE_RETURN_STARTED, params = analyticsEventParams)
-            val result = authChallengeLauncher.completeCheckoutAuthRequest(intent, authState)
+            val result = authChallengeHandler.completeCheckoutAuthRequest(intent, authState)
             logCheckoutResult(result)
             if (result != PayPalFinishStartResult.NoResult) {
                 sessionStore.clear()
@@ -339,7 +339,7 @@ class PayPalClient internal constructor(
         sessionStore.authState?.let { authState ->
             analyticsEventParams = analyticsEventParams.copy(url = intent.data?.toString())
             analytics.notify(PayPalEvent.HANDLE_RETURN_STARTED, params = analyticsEventParams)
-            val result = authChallengeLauncher.completeVaultAuthRequest(intent, authState)
+            val result = authChallengeHandler.completeVaultAuthRequest(intent, authState)
             logVaultResult(result)
             if (result != PayPalFinishVaultResult.NoResult) {
                 sessionStore.clear()
@@ -397,6 +397,7 @@ class PayPalClient internal constructor(
         analyticsEventParams = analyticsEventParams.copy(
             appSwitchEnabled = appSwitchEnabled,
             linkType = returnToAppStrategy.linkType,
+            authTabSupported = authChallengeHandler.isAuthTabSupported,
         )
         val launchUri = shopperSession.getLaunchUri(token)
         analyticsEventParams = analyticsEventParams.copy(url = launchUri.toString())
@@ -410,7 +411,7 @@ class PayPalClient internal constructor(
         val cancelUrl = returnToAppUrlConfig?.let {
             getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
         }
-        val result = authChallengeLauncher.launchWithUrl(
+        val result = authChallengeHandler.launchWithUrl(
             context = activity,
             uri = launchUri,
             token = token,

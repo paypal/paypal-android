@@ -20,6 +20,9 @@ class BrowserSwitchClient(
         DeviceInspector(context)
     )
 
+    val isAuthTabSupported: Boolean
+        get() = deviceInspector.isAuthTabSupported
+
     fun start(
         context: Context,
         options: BrowserSwitchOptions

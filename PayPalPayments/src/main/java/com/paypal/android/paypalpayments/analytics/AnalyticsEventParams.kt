@@ -95,4 +95,10 @@ internal data class AnalyticsEventParams(
      * the `link_type` analytics param. Set once the strategy is resolved at launch time.
      */
     val linkType: LinkType? = null,
+
+    /**
+     * Whether the device's default browser supports Auth Tabs, reported via the
+     * `auth_tab_supported` analytics param. Set once at launch time.
+     */
+    val authTabSupported: Boolean? = null,
 )

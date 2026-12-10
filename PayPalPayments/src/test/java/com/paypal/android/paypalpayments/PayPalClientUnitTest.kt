@@ -81,7 +81,7 @@ class PayPalClientUnitTest {
     private val intent = Intent()
 
     @MockK
-    private val authChallengeLauncher: PayPalAuthChallengeLauncher = mockk(relaxed = true)
+    private val authChallengeHandler: PayPalAuthChallengeHandler = mockk(relaxed = true)
     private lateinit var sut: PayPalClient
 
     private val testDispatcher = StandardTestDispatcher()
@@ -95,7 +95,7 @@ class PayPalClientUnitTest {
         } returns GetReturnToAppStrategyResult.Success(ReturnToAppStrategy.AppLink(fakeUrlConfig.returnAppUrl))
         sut = PayPalClient(
             analytics = analytics,
-            authChallengeLauncher = authChallengeLauncher,
+            authChallengeHandler = authChallengeHandler,
             sessionStore = PayPalSessionStore(),
             createShopperSessionAPI = createShopperSessionAPI,
             getReturnToAppStrategyUseCase = getReturnToAppStrategyUseCase,
@@ -117,7 +117,7 @@ class PayPalClientUnitTest {
 
     private fun startCheckoutSession(client: PayPalClient) {
         every {
-            authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+            authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
         } returns PayPalPresentAuthChallengeResult.Success("auth state")
         client.createPayPalSession(
             tokenType = TokenType.ORDER_ID,
@@ -139,7 +139,7 @@ class PayPalClientUnitTest {
 
             assertTrue(result is PayPalFinishStartResult.Canceled)
             assertEquals("fake-order-id", (result as PayPalFinishStartResult.Canceled).orderId)
-            verify(exactly = 0) { authChallengeLauncher.completeCheckoutAuthRequest(any(), any()) }
+            verify(exactly = 0) { authChallengeHandler.completeCheckoutAuthRequest(any(), any()) }
         }
 
     @Test
@@ -176,13 +176,13 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val successResult =
                 PayPalFinishStartResult.Success("fake-order-id", "fake-payer-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns successResult
 
             sutV3.createPayPalSession(
@@ -205,13 +205,13 @@ class PayPalClientUnitTest {
             val restoredClient = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val successResult =
                 PayPalFinishStartResult.Success("fake-order-id", "fake-payer-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns successResult
 
             launchWithUrlClient.createPayPalSession(
@@ -234,13 +234,13 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val error = PayPalSDKError(123, "fake-error-description")
             val failureResult = PayPalFinishStartResult.Failure(error, null)
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns failureResult
 
             sutV3.createPayPalSession(
@@ -263,13 +263,13 @@ class PayPalClientUnitTest {
             val restoredClient = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val error = PayPalSDKError(123, "fake-error-description")
             val failureResult = PayPalFinishStartResult.Failure(error, null)
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns failureResult
 
             launchWithUrlClient.createPayPalSession(
@@ -292,12 +292,12 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val canceledResult = PayPalFinishStartResult.Canceled("fake-order-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns canceledResult
 
             sutV3.createPayPalSession(
@@ -320,12 +320,12 @@ class PayPalClientUnitTest {
             val restoredClient = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val canceledResult = PayPalFinishStartResult.Canceled("fake-order-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns canceledResult
 
             launchWithUrlClient.createPayPalSession(
@@ -348,13 +348,13 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val successResult =
                 PayPalFinishStartResult.Success("fake-order-id", "fake-payer-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns successResult
 
             sutV3.createPayPalSession(
@@ -376,13 +376,13 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val error = PayPalSDKError(123, "fake-error-description")
             val failureResult = PayPalFinishStartResult.Failure(error, null)
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns failureResult
 
             sutV3.createPayPalSession(
@@ -404,12 +404,12 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val canceledResult = PayPalFinishStartResult.Canceled("fake-order-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth state")
             } returns canceledResult
 
             sutV3.createPayPalSession(
@@ -436,13 +436,13 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val successResult =
                 PayPalFinishVaultResult.Success("fake-approval-session-id")
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns successResult
 
             sutV3.createPayPalSession(
@@ -465,13 +465,13 @@ class PayPalClientUnitTest {
             val restoredClient = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val successResult =
                 PayPalFinishVaultResult.Success("fake-approval-session-id")
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns successResult
 
             launchWithUrlClient.createPayPalSession(
@@ -494,12 +494,12 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val error = PayPalSDKError(123, "fake-error-description")
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns PayPalFinishVaultResult.Failure(error)
 
             sutV3.createPayPalSession(
@@ -522,12 +522,12 @@ class PayPalClientUnitTest {
             val restoredClient = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val error = PayPalSDKError(123, "fake-error-description")
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns PayPalFinishVaultResult.Failure(error)
 
             launchWithUrlClient.createPayPalSession(
@@ -550,11 +550,11 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns PayPalFinishVaultResult.Canceled
 
             sutV3.createPayPalSession(
@@ -577,11 +577,11 @@ class PayPalClientUnitTest {
             val restoredClient = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns PayPalFinishVaultResult.Canceled
 
             launchWithUrlClient.createPayPalSession(
@@ -604,13 +604,13 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val successResult =
                 PayPalFinishVaultResult.Success("fake-approval-session-id")
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns successResult
 
             sutV3.createPayPalSession(
@@ -632,12 +632,12 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             val error = PayPalSDKError(123, "fake-error-description")
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns PayPalFinishVaultResult.Failure(error)
 
             sutV3.createPayPalSession(
@@ -659,11 +659,11 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val launchResult = PayPalPresentAuthChallengeResult.Success("auth state")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns launchResult
 
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth state")
             } returns PayPalFinishVaultResult.Canceled
 
             sutV3.createPayPalSession(
@@ -685,7 +685,7 @@ class PayPalClientUnitTest {
     // run on the test scheduler and are drained by testDispatcher.scheduler.advanceUntilIdle().
     private fun makeSutWithUrlScheme(): PayPalClient = PayPalClient(
             analytics = analytics,
-            authChallengeLauncher = authChallengeLauncher,
+            authChallengeHandler = authChallengeHandler,
             sessionStore = PayPalSessionStore(),
             createShopperSessionAPI = createShopperSessionAPI,
             getReturnToAppStrategyUseCase = getReturnToAppStrategyUseCase,
@@ -764,7 +764,7 @@ class PayPalClientUnitTest {
         runTest {
             val sutV3 = makeSutWithUrlScheme()
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             // First, complete a full, successful createPayPalSession() + start() cycle, which
@@ -811,7 +811,7 @@ class PayPalClientUnitTest {
     fun `start() with orderId launches checkout when session resolves successfully`() = runTest {
         val sutV3 = makeSutWithUrlScheme()
         val launchResult = PayPalPresentAuthChallengeResult.Success("auth-state")
-        every { authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns launchResult
+        every { authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns launchResult
 
         val callback = mockk<PayPalResultCallback>(relaxed = true)
         sutV3.createPayPalSession(
@@ -824,7 +824,7 @@ class PayPalClientUnitTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         verify {
-            authChallengeLauncher.launchWithUrl(
+            authChallengeHandler.launchWithUrl(
                 context = activity,
                 uri = any(),
                 token = "fake-order-id",
@@ -844,7 +844,7 @@ class PayPalClientUnitTest {
                 getReturnToAppStrategyUseCase(any(), any(), any())
             } returns GetReturnToAppStrategyResult.Success(ReturnToAppStrategy.AppLink(fakeUrlConfig.returnAppUrl))
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val callback = mockk<PayPalResultCallback>(relaxed = true)
@@ -858,7 +858,7 @@ class PayPalClientUnitTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             verify {
-                authChallengeLauncher.launchWithUrl(
+                authChallengeHandler.launchWithUrl(
                     context = activity,
                     uri = any(),
                     token = "fake-order-id",
@@ -885,7 +885,7 @@ class PayPalClientUnitTest {
                 ReturnToAppStrategy.CustomUrlScheme(fakeUrlConfig.fallbackSchemeUrl)
             )
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val callback = mockk<PayPalResultCallback>(relaxed = true)
@@ -899,7 +899,7 @@ class PayPalClientUnitTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             verify {
-                authChallengeLauncher.launchWithUrl(
+                authChallengeHandler.launchWithUrl(
                     context = activity,
                     uri = any(),
                     token = "fake-order-id",
@@ -922,7 +922,7 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val uriSlot = slot<Uri>()
             every {
-                authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val callback = mockk<PayPalResultCallback>(relaxed = true)
@@ -944,7 +944,7 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val uriSlot = slot<Uri>()
             every {
-                authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val blankIdResponse = fakeSessionResponse.copy(
@@ -975,7 +975,7 @@ class PayPalClientUnitTest {
         val uriSlot = slot<Uri>()
         val beforeMillis = System.currentTimeMillis()
         every {
-            authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+            authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
         } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
         val callback = mockk<PayPalResultCallback>(relaxed = true)
@@ -1051,7 +1051,7 @@ class PayPalClientUnitTest {
     fun `start() with orderId clears session deferred so a second call returns SESSION_NOT_CREATED`() =
         runTest {
             val sutV3 = makeSutWithUrlScheme()
-            every { authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns
+            every { authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns
                 PayPalPresentAuthChallengeResult.Success("auth-state")
 
             sutV3.createPayPalSession(
@@ -1123,7 +1123,7 @@ class PayPalClientUnitTest {
         runTest {
             val sutV3 = makeSutWithUrlScheme()
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             // First, complete a full, successful createPayPalSession() + vault() cycle, which
@@ -1171,7 +1171,7 @@ class PayPalClientUnitTest {
     fun `vault() with setupTokenId launches vault when session resolves successfully`() = runTest {
         val sutV3 = makeSutWithUrlScheme()
         val launchResult = PayPalPresentAuthChallengeResult.Success("auth-state")
-        every { authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns launchResult
+        every { authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns launchResult
 
         val callback = mockk<PayPalResultCallback>(relaxed = true)
         sutV3.createPayPalSession(
@@ -1184,7 +1184,7 @@ class PayPalClientUnitTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         verify {
-            authChallengeLauncher.launchWithUrl(
+            authChallengeHandler.launchWithUrl(
                 context = activity,
                 uri = any(),
                 token = "fake-setup-token-id",
@@ -1202,7 +1202,7 @@ class PayPalClientUnitTest {
         val uriSlot = slot<Uri>()
         val beforeMillis = System.currentTimeMillis()
         every {
-            authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+            authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
         } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
         val callback = mockk<PayPalResultCallback>(relaxed = true)
@@ -1426,7 +1426,7 @@ class PayPalClientUnitTest {
     fun `vault() with setupTokenId clears session deferred so a second call returns SESSION_NOT_CREATED`() =
         runTest {
             val sutV3 = makeSutWithUrlScheme()
-            every { authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns
+            every { authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any()) } returns
                 PayPalPresentAuthChallengeResult.Success("auth-state")
 
             sutV3.createPayPalSession(
@@ -1462,7 +1462,7 @@ class PayPalClientUnitTest {
             every { deviceInspector.canResolvePayPalAppSwitch() } returns true
             val uriSlot = slot<Uri>()
             every {
-                authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val appSwitchEligibleResponse = fakeSessionResponse.copy(
@@ -1498,7 +1498,7 @@ class PayPalClientUnitTest {
             every { deviceInspector.isPayPalInstalled } returns false
             val uriSlot = slot<Uri>()
             every {
-                authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val appSwitchEligibleButNotInstalledResponse = fakeSessionResponse.copy(
@@ -1535,7 +1535,7 @@ class PayPalClientUnitTest {
             every { deviceInspector.canResolvePayPalAppSwitch() } returns true
             val uriSlot = slot<Uri>()
             every {
-                authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val appSwitchEligibleResponse = fakeSessionResponse.copy(
@@ -1576,7 +1576,7 @@ class PayPalClientUnitTest {
             every { deviceInspector.canResolvePayPalAppSwitch() } returns true
             val uriSlot = slot<Uri>()
             every {
-                authChallengeLauncher.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), capture(uriSlot), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val appSwitchEligibleResponse = fakeSessionResponse.copy(
@@ -1615,7 +1615,7 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val sdkError = PayPalSDKError(123, "fake error description")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Failure(sdkError)
 
             coEvery {
@@ -1657,6 +1657,7 @@ class PayPalClientUnitTest {
                     cancelAppUrl = "https://example.com/paypal-cancel",
                     fallbackSchemeUrl = "com.example.app://paypal",
                     linkType = LinkType.APP_LINK,
+                    authTabSupported = false,
                     url = actualParams.url,
                 ),
                 actualParams
@@ -1674,7 +1675,7 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val sdkError = PayPalSDKError(123, "fake error description")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Failure(sdkError)
 
             coEvery {
@@ -1716,6 +1717,7 @@ class PayPalClientUnitTest {
                     cancelAppUrl = "https://example.com/paypal-cancel",
                     fallbackSchemeUrl = "com.example.app://paypal",
                     linkType = LinkType.APP_LINK,
+                    authTabSupported = false,
                     url = actualParams.url,
                 ),
                 actualParams
@@ -1810,7 +1812,7 @@ class PayPalClientUnitTest {
             every { deviceInspector.isPayPalInstalled } returns true
             every { deviceInspector.canResolvePayPalAppSwitch() } returns true
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val appSwitchEligibleResponse = fakeSessionResponse.copy(
@@ -1835,7 +1837,7 @@ class PayPalClientUnitTest {
             // app-switch cancellation.
             val canceledResult = PayPalFinishStartResult.Canceled("fake-order-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth-state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth-state")
             } returns canceledResult
 
             val result = sutV3.finishStart(intent)
@@ -1853,7 +1855,7 @@ class PayPalClientUnitTest {
             every { deviceInspector.isPayPalInstalled } returns true
             every { deviceInspector.canResolvePayPalAppSwitch() } returns true
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val appSwitchEligibleResponse = fakeSessionResponse.copy(
@@ -1874,7 +1876,7 @@ class PayPalClientUnitTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             every {
-                authChallengeLauncher.completeVaultAuthRequest(intent, "auth-state")
+                authChallengeHandler.completeVaultAuthRequest(intent, "auth-state")
             } returns PayPalFinishVaultResult.Canceled
 
             val result = sutV3.finishVault(intent)
@@ -1891,7 +1893,7 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             every { deviceInspector.isPayPalInstalled } returns false
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth-state")
 
             val callback = mockk<PayPalResultCallback>(relaxed = true)
@@ -1906,7 +1908,7 @@ class PayPalClientUnitTest {
 
             val canceledResult = PayPalFinishStartResult.Canceled("fake-order-id")
             every {
-                authChallengeLauncher.completeCheckoutAuthRequest(intent, "auth-state")
+                authChallengeHandler.completeCheckoutAuthRequest(intent, "auth-state")
             } returns canceledResult
 
             sutV3.finishStart(intent)
@@ -1973,7 +1975,7 @@ class PayPalClientUnitTest {
         runTest {
             val sutV3 = makeSutWithUrlScheme()
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth state")
 
             // fakeSessionResponse is not app-switch eligible -> browser presentation
@@ -2005,7 +2007,7 @@ class PayPalClientUnitTest {
             every { deviceInspector.isPayPalInstalled } returns true
             every { deviceInspector.canResolvePayPalAppSwitch() } returns true
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth state")
 
             val appSwitchEligibleResponse = fakeSessionResponse.copy(
@@ -2039,7 +2041,7 @@ class PayPalClientUnitTest {
             val sutV3 = makeSutWithUrlScheme()
             val sdkError = PayPalSDKError(123, "fake error description")
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Failure(sdkError)
 
             val callback = mockk<PayPalResultCallback>(relaxed = true)
@@ -2089,7 +2091,7 @@ class PayPalClientUnitTest {
         runTest {
             val sutV3 = makeSutWithUrlScheme()
             every {
-                authChallengeLauncher.launchWithUrl(any(), any(), any(), any(), any(), any())
+                authChallengeHandler.launchWithUrl(any(), any(), any(), any(), any(), any())
             } returns PayPalPresentAuthChallengeResult.Success("auth state")
 
             val callback = mockk<PayPalResultCallback>(relaxed = true)
