@@ -17,3 +17,14 @@ jobs:
           distribution: 'microsoft'
       - name: Assemble
         run: ./gradlew --stacktrace assemble -x :Demo:assemble # we exclude Demo module in assemble
+      - name: Generate kover coverage report
+        run: ./gradlew koverXmlReport
+      - name: Code Coverage with kotlinx.kover
+        id: kover
+        uses: mi-kas/kover-report@v2
+        with:
+          path: |
+            ${{ github.workspace }}/build/reports/kover/report.xml
+          title: Code Coverage
+          update-comment: true
+          coverage-counter-type: LINE
