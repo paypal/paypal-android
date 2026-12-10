@@ -302,7 +302,10 @@ class PayPalClient internal constructor(
     fun cancel(): PayPalFinishStartResult? =
         sessionStore.authState?.let {
             val result = PayPalFinishStartResult.Canceled(analyticsEventParams.orderIdOrSetupTokenId)
-            logCheckoutResult(result)
+            // the buyer closed the auth challenge, so nothing was returned to the app: log the dismissal
+            // instead of handle-return to tell it apart from a cancel on the PayPal page
+            analytics.notify(PayPalEvent.AUTH_CHALLENGE_DISMISSED, params = analyticsEventParams)
+            analytics.notify(PayPalEvent.CANCELED, params = analyticsEventParams)
             sessionStore.clear()
             result
         }

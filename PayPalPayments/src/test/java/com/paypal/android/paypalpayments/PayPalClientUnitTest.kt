@@ -150,7 +150,10 @@ class PayPalClientUnitTest {
 
             sutV3.cancel()
 
+            verify { analytics.notify(PayPalEvent.AUTH_CHALLENGE_DISMISSED, any(), any()) }
             verify { analytics.notify(PayPalEvent.CANCELED, any(), any()) }
+            verify(exactly = 0) { analytics.notify(PayPalEvent.HANDLE_RETURN_STARTED, any(), any()) }
+            verify(exactly = 0) { analytics.notify(PayPalEvent.HANDLE_RETURN_SUCCEEDED, any(), any()) }
         }
 
     @Test
