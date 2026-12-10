@@ -174,6 +174,27 @@ class PayPalClientUnitTest {
     }
 
     @Test
+    fun `failAuthChallenge() returns failure with description, tracks analytics and clears session`() =
+        runTest {
+            val sutV3 = makeSutWithUrlScheme()
+            startCheckoutSession(sutV3)
+
+            val result = sutV3.failAuthChallenge("auth tab failed")
+
+            assertEquals(
+                "auth tab failed",
+                (result as PayPalFinishStartResult.Failure).error.errorDescription
+            )
+            verify { analytics.notify(PayPalEvent.FAILED, any(), any()) }
+            assertNull(sutV3.failAuthChallenge("auth tab failed"))
+        }
+
+    @Test
+    fun `failAuthChallenge() returns null without a session`() {
+        assertNull(sut.failAuthChallenge("auth tab failed"))
+    }
+
+    @Test
     fun `finishStart() with session auth state forwards success result from auth launcher`() =
         runTest {
             val sutV3 = makeSutWithUrlScheme()

@@ -311,6 +311,27 @@ class PayPalClient internal constructor(
         }
 
     /**
+     * Ends the checkout session with a [PayPalFinishStartResult.Failure] because the auth challenge
+     * closed without a usable result.
+     *
+     * @param description Describes why the auth challenge failed. Sent as the error description.
+     * @return The failure, or `null` if there is no checkout session in progress.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    fun failAuthChallenge(description: String): PayPalFinishStartResult? =
+        sessionStore.authState?.let {
+            val error = PayPalError.authTabError(description)
+            val result = PayPalFinishStartResult.Failure(error, analyticsEventParams.orderIdOrSetupTokenId)
+            analytics.notify(
+                event = PayPalEvent.FAILED,
+                params = analyticsEventParams,
+                errorDescription = error.errorDescription
+            )
+            sessionStore.clear()
+            result
+        }
+
+    /**
      * After a merchant app has re-entered the foreground following an auth challenge
      * (@see [PayPalClient.start]), call this method to see if a user has
      * successfully authorized a PayPal account as a payment source.

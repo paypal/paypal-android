@@ -1,6 +1,5 @@
 package com.paypal.android.paypalpayments.compose
 
-import android.app.Activity
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -32,7 +31,9 @@ import com.paypal.android.paypalpayments.PayPalFinishStartResult
  * [onResult] is the single return path for every outcome, regardless of how the buyer returns:
  * - **Auth Tab** (when the default browser supports it): [onResult] is called when the Auth Tab
  *   closes. If the buyer dismisses the Auth Tab without completing checkout, the result is
- *   [PayPalFinishStartResult.Canceled].
+ *   [PayPalFinishStartResult.Canceled]. If the browser cannot verify the return app link (for
+ *   example the Digital Asset Links are misconfigured) or verification times out, the result is
+ *   [PayPalFinishStartResult.Failure].
  * - **Custom Tab fallback or PayPal app switch**: [onResult] is called when the return link
  *   reaches the host activity, either through `onNewIntent` or as its launch intent.
  *
@@ -68,13 +69,7 @@ fun rememberPayPalLauncher(
     val activityResultLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        deliver(
-            if (result.resultCode == Activity.RESULT_CANCELED) {
-                client.cancel()
-            } else {
-                result.data?.let(client::finishStart)
-            }
-        )
+        deliver(client.finishAuthTab(result.resultCode, result.data))
     }
 
     fun createClient() = PayPalClient(
