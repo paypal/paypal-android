@@ -36,6 +36,7 @@ private val cardFeatures = listOf(
 
 private val payPalFeatures = listOf(
     Feature.PAYPAL_CHECKOUT,
+    Feature.PAYPAL_CHECKOUT_COMPOSE,
     Feature.PAYPAL_BUTTONS,
     Feature.PAYPAL_STATIC_BUTTONS,
     Feature.PAYPAL_VAULT

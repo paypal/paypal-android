@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
 import com.paypal.android.corepayments.CoreConfig
@@ -46,7 +47,7 @@ import kotlinx.coroutines.withContext
 )
 class PayPalClient internal constructor(
     private val analytics: PayPalAnalytics,
-    private val payPalLauncher: PayPalLauncher,
+    private val authChallengeHandler: PayPalAuthChallengeHandler,
     private val sessionStore: PayPalSessionStore,
     private val deviceInspector: DeviceInspector,
     private val coreConfig: CoreConfig,
@@ -68,9 +69,16 @@ class PayPalClient internal constructor(
     constructor(
         context: Context,
         configuration: CoreConfig
+    ) : this(context, configuration, PayPalAuthChallengeHandler(context))
+
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    constructor(
+        context: Context,
+        configuration: CoreConfig,
+        authChallengeHandler: PayPalAuthChallengeHandler,
     ) : this(
         analytics = PayPalAnalytics(AnalyticsService(context.applicationContext, configuration)),
-        payPalLauncher = PayPalLauncher(context),
+        authChallengeHandler = authChallengeHandler,
         sessionStore = PayPalSessionStore(),
         deviceInspector = DeviceInspector(context),
         coreConfig = configuration,
@@ -143,8 +151,16 @@ class PayPalClient internal constructor(
      * @param orderId The id of the order to be approved.
      * @param callback Callback to receive the auth-challenge result.
      */
-    @Suppress("TooGenericExceptionCaught")
     fun start(
+        activity: Activity,
+        orderId: String,
+        callback: PayPalResultCallback,
+    ) {
+        startCheckout(activity, orderId, callback)
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun startCheckout(
         activity: Activity,
         orderId: String,
         callback: PayPalResultCallback,
@@ -277,6 +293,45 @@ class PayPalClient internal constructor(
     }
 
     /**
+     * Ends the checkout session in progress because the buyer dismissed the auth challenge
+     * without returning to the app.
+     *
+     * @return [PayPalFinishStartResult.Canceled], or `null` if there is no checkout session in progress.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    fun cancel(): PayPalFinishStartResult? =
+        sessionStore.authState?.let {
+            val result = PayPalFinishStartResult.Canceled(analyticsEventParams.orderIdOrSetupTokenId)
+            // the buyer closed the auth challenge, so nothing was returned to the app: log the dismissal
+            // instead of handle-return to tell it apart from a cancel on the PayPal page
+            analytics.notify(PayPalEvent.AUTH_CHALLENGE_DISMISSED, params = analyticsEventParams)
+            analytics.notify(PayPalEvent.CANCELED, params = analyticsEventParams)
+            sessionStore.clear()
+            result
+        }
+
+    /**
+     * Ends the checkout session with a [PayPalFinishStartResult.Failure] because the auth challenge
+     * closed without a usable result.
+     *
+     * @param description Describes why the auth challenge failed. Sent as the error description.
+     * @return The failure, or `null` if there is no checkout session in progress.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    fun failAuthChallenge(description: String): PayPalFinishStartResult? =
+        sessionStore.authState?.let {
+            val error = PayPalError.authTabError(description)
+            val result = PayPalFinishStartResult.Failure(error, analyticsEventParams.orderIdOrSetupTokenId)
+            analytics.notify(
+                event = PayPalEvent.FAILED,
+                params = analyticsEventParams,
+                errorDescription = error.errorDescription
+            )
+            sessionStore.clear()
+            result
+        }
+
+    /**
      * After a merchant app has re-entered the foreground following an auth challenge
      * (@see [PayPalClient.start]), call this method to see if a user has
      * successfully authorized a PayPal account as a payment source.
@@ -288,7 +343,7 @@ class PayPalClient internal constructor(
         sessionStore.authState?.let { authState ->
             analyticsEventParams = analyticsEventParams.copy(url = intent.data?.toString())
             analytics.notify(PayPalEvent.HANDLE_RETURN_STARTED, params = analyticsEventParams)
-            val result = payPalLauncher.completeCheckoutAuthRequest(intent, authState)
+            val result = authChallengeHandler.completeCheckoutAuthRequest(intent, authState)
             logCheckoutResult(result)
             if (result != PayPalFinishStartResult.NoResult) {
                 sessionStore.clear()
@@ -308,7 +363,7 @@ class PayPalClient internal constructor(
         sessionStore.authState?.let { authState ->
             analyticsEventParams = analyticsEventParams.copy(url = intent.data?.toString())
             analytics.notify(PayPalEvent.HANDLE_RETURN_STARTED, params = analyticsEventParams)
-            val result = payPalLauncher.completeVaultAuthRequest(intent, authState)
+            val result = authChallengeHandler.completeVaultAuthRequest(intent, authState)
             logVaultResult(result)
             if (result != PayPalFinishVaultResult.NoResult) {
                 sessionStore.clear()
@@ -366,6 +421,7 @@ class PayPalClient internal constructor(
         analyticsEventParams = analyticsEventParams.copy(
             appSwitchEnabled = appSwitchEnabled,
             linkType = returnToAppStrategy.linkType,
+            authTabSupported = authChallengeHandler.isAuthTabSupported,
         )
         val launchUri = shopperSession.getLaunchUri(token)
         analyticsEventParams = analyticsEventParams.copy(url = launchUri.toString())
@@ -376,15 +432,16 @@ class PayPalClient internal constructor(
         }
         val endTime = System.currentTimeMillis()
 
-        val result = payPalLauncher.launchWithUrl(
+        val cancelUrl = returnToAppUrlConfig?.let {
+            getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
+        }
+        val result = authChallengeHandler.launchWithUrl(
             context = activity,
             uri = launchUri,
             token = token,
             tokenType = tokenType,
             returnToAppStrategy = returnToAppStrategy,
-            cancelUrl = returnToAppUrlConfig?.let {
-                getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
-            },
+            cancelUrl = cancelUrl,
         )
         logPresentAuthChallengeResult(result, isVault, startTime, endTime)
         return result

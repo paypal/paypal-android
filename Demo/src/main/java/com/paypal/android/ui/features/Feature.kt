@@ -8,6 +8,10 @@ enum class Feature(@StringRes val stringRes: Int, val routeName: String) {
     CARD_APPROVE_ORDER(R.string.feature_approve_order, DemoAppDestinations.CARD_APPROVE_ORDER),
     CARD_VAULT(R.string.feature_vault, DemoAppDestinations.CARD_VAULT),
     PAYPAL_CHECKOUT(R.string.feature_paypal_checkout, DemoAppDestinations.PAYPAL_CHECKOUT),
+    PAYPAL_CHECKOUT_COMPOSE(
+        R.string.feature_paypal_checkout_compose,
+        DemoAppDestinations.PAYPAL_CHECKOUT_COMPOSE
+    ),
     PAYPAL_VAULT(R.string.feature_paypal_vault, DemoAppDestinations.PAYPAL_VAULT),
     PAYPAL_BUTTONS(R.string.feature_paypal_buttons, DemoAppDestinations.PAYPAL_BUTTONS),
     PAYPAL_STATIC_BUTTONS(

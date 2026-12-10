@@ -145,6 +145,23 @@ override fun onNewIntent(intent: Intent) {
 }
 ```
 
+### Optional: Use the Auth Tab launcher (Jetpack Compose)
+
+If the buyer's default browser supports [Auth Tabs](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab), you can present checkout in an Auth Tab that closes itself when the buyer returns. The `PayPalPaymentsCompose` module provides `rememberPayPalLauncher(coreConfig, onResult)`, which owns the `PayPalClient` and the `ActivityResultLauncher`. Use the returned `PayPalLauncher` in place of `PayPalClient` for `createPayPalSession()` and `start(activity, orderId)`. `start()` takes no callback: if checkout cannot be launched (for example `createPayPalSession()` was not called first), `onResult` receives a `PayPalFinishStartResult.Failure`.
+
+`onResult` is the single return path. It receives the result however the buyer comes back: the Auth Tab closing (including the buyer closing the tab, reported as `Canceled`), or, when the browser has no Auth Tab support or checkout switches to the PayPal app, the return link arriving through your activity's `onNewIntent` or launch intent. The SDK listens for that intent itself, so you do not call `finishStart()` or write an `onNewIntent` handler. Your activity must receive the return link (for example `launchMode="singleTop"`).
+
+**Requirement:** `rememberPayPalLauncher` must be called from a `ComponentActivity` (for example one that calls `setContent`), which provides the `ActivityResultRegistryOwner` it needs. In any other host, composition fails with `IllegalStateException: No ActivityResultRegistryOwner was provided via LocalActivityResultRegistryOwner`. If you provide your own owner that isn't a `ComponentActivity`, Auth Tab results still arrive but return links from the Custom Tab fallback and the PayPal app are never delivered. The App Link URL passed to `createPayPalSession()` must match the success URL in the order's `experience_context` so the Auth Tab can close automatically.
+
+```kotlin
+val payPalLauncher = rememberPayPalLauncher(coreConfig) { result -> onCheckoutResult(result) }
+
+// Before checkout: payPalLauncher.createPayPalSession(tokenType, userIdentity, urlConfig)
+// On tap: payPalLauncher.start(activity, orderId)
+```
+
+See the Demo app's `PayPalCheckoutComposeView` for a complete example.
+
 ### Step 6: Capture the order
 
 ```kotlin

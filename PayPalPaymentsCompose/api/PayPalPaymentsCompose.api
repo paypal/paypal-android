@@ -1,0 +1,18 @@
+public final class com/paypal/android/paypalpayments/compose/BuildConfig {
+	public static final field BUILD_TYPE Ljava/lang/String;
+	public static final field DEBUG Z
+	public static final field LIBRARY_PACKAGE_NAME Ljava/lang/String;
+	public fun <init> ()V
+}
+
+public final class com/paypal/android/paypalpayments/compose/PayPalLauncher {
+	public static final field $stable I
+	public final fun createPayPalSession (Lcom/paypal/android/corepayments/model/TokenType;Lcom/paypal/android/paypalpayments/PayPalUserIdentity;Lcom/paypal/android/paypalpayments/ReturnToAppUrlConfig;Lcom/paypal/android/paypalpayments/PayPalUserAction;)V
+	public static synthetic fun createPayPalSession$default (Lcom/paypal/android/paypalpayments/compose/PayPalLauncher;Lcom/paypal/android/corepayments/model/TokenType;Lcom/paypal/android/paypalpayments/PayPalUserIdentity;Lcom/paypal/android/paypalpayments/ReturnToAppUrlConfig;Lcom/paypal/android/paypalpayments/PayPalUserAction;ILjava/lang/Object;)V
+	public final fun start (Landroid/app/Activity;Ljava/lang/String;)V
+}
+
+public final class com/paypal/android/paypalpayments/compose/RememberPayPalLauncherKt {
+	public static final fun rememberPayPalLauncher (Lcom/paypal/android/corepayments/CoreConfig;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lcom/paypal/android/paypalpayments/compose/PayPalLauncher;
+}
+

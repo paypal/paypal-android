@@ -2,21 +2,36 @@ package com.paypal.android.corepayments.browserswitch
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.RestrictTo
 import com.paypal.android.corepayments.common.DeviceInspector
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-class BrowserSwitchClient internal constructor(
+class BrowserSwitchClient(
     private val chromeCustomTabsClient: ChromeCustomTabsClient,
+    private val authTabClient: AuthTabClient,
     private val deviceInspector: DeviceInspector
 ) {
 
-    constructor(context: Context) : this(ChromeCustomTabsClient(), DeviceInspector(context))
+    constructor(context: Context) : this(
+        ChromeCustomTabsClient(),
+        AuthTabClient(),
+        DeviceInspector(context)
+    )
+
+    val isAuthTabSupported: Boolean
+        get() = deviceInspector.isAuthTabSupported
 
     fun start(
         context: Context,
         options: BrowserSwitchOptions
-    ): BrowserSwitchStartResult {
+    ): BrowserSwitchStartResult = validate(context, options) ?: launchCustomTab(context, options)
+
+    private fun validate(
+        context: Context,
+        options: BrowserSwitchOptions
+    ): BrowserSwitchStartResult.Failure? {
         val activity = context as? Activity
         val returnUrlScheme = options.returnUrlScheme
         val appLinkUrl = options.appLinkUrl
@@ -27,11 +42,18 @@ class BrowserSwitchClient internal constructor(
         } else if (returnUrlScheme != null && !hasValidDeepLinkConfig(returnUrlScheme)) {
             Failure.ManifestDeepLinkConfigurationInvalid
         } else {
-            val cctOptions = ChromeCustomTabOptions(launchUri = options.targetUri)
-            when (chromeCustomTabsClient.launch(context, cctOptions)) {
-                LaunchChromeCustomTabResult.Success -> BrowserSwitchStartResult.Success
-                LaunchChromeCustomTabResult.ActivityNotFound -> Failure.NoWebBrowser
-            }
+            null
+        }
+    }
+
+    private fun launchCustomTab(
+        context: Context,
+        options: BrowserSwitchOptions
+    ): BrowserSwitchStartResult {
+        val cctOptions = ChromeCustomTabOptions(launchUri = options.targetUri)
+        return when (chromeCustomTabsClient.launch(context, cctOptions)) {
+            LaunchChromeCustomTabResult.Success -> BrowserSwitchStartResult.Success
+            LaunchChromeCustomTabResult.ActivityNotFound -> Failure.NoWebBrowser
         }
     }
 
@@ -60,6 +82,24 @@ class BrowserSwitchClient internal constructor(
                 Exception(
                     "This app is not correctly configured to handle deep links from the return url scheme provided."
                 )
+            )
+        }
+    }
+
+    fun start(
+        activityResultLauncher: ActivityResultLauncher<Intent>,
+        options: BrowserSwitchOptions,
+        context: Context
+    ): BrowserSwitchStartResult {
+        val validationResult = validate(context, options)
+        return when {
+            validationResult != null -> validationResult
+            !deviceInspector.isAuthTabSupported -> launchCustomTab(context, options)
+            else -> authTabClient.launchAuthTab(
+                launchUri = options.targetUri,
+                activityResultLauncher = activityResultLauncher,
+                appLinkUrl = options.appLinkUrl,
+                returnUrlScheme = options.returnUrlScheme
             )
         }
     }

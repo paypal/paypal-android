@@ -2,6 +2,7 @@ package com.paypal.android.paypalpayments
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.result.ActivityResultLauncher
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import com.paypal.android.corepayments.BrowserSwitchRequestCodes.PAYPAL_CHECKOUT
@@ -25,11 +26,12 @@ import org.robolectric.RobolectricTestRunner
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 
+@Suppress("LargeClass")
 @RunWith(RobolectricTestRunner::class)
-class PayPalLauncherUnitTest {
+class PayPalAuthChallengeHandlerUnitTest {
 
     private lateinit var browserSwitchClient: BrowserSwitchClient
-    private lateinit var sut: PayPalLauncher
+    private lateinit var sut: PayPalAuthChallengeHandler
 
     // TODO: consider using androidx.test activity instead of mockk
     // Ref: https://robolectric.org/androidx_test/#activities
@@ -43,7 +45,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalCheckout() browser switches to SANDBOX PayPal web checkout`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -70,7 +72,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalCheckout() browser switches to LIVE PayPal web checkout`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -97,7 +99,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalCheckout() browser switches to PayPal Credit web checkout`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -124,7 +126,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalCheckout() browser switches to PayPal Pay Later web checkout`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -151,11 +153,11 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalCheckout() returns an error when it cannot browser switch`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val browserSwitchError = Exception("error message from browser switch")
         every {
-            browserSwitchClient.start(any(), any())
+            browserSwitchClient.start(context = any(), options = any<BrowserSwitchOptions>())
         } returns BrowserSwitchStartResult.Failure(browserSwitchError)
 
         val result = sut.launchWithUrl(
@@ -172,7 +174,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalVault() browser switches to SANDBOX PayPal vault checkout`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -199,7 +201,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalVault() browser switches to LIVE PayPal vault checkout`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -226,11 +228,11 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchPayPalVault() returns an error when it cannot browser switch`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val browserSwitchError = Exception("error message from browser switch")
         every {
-            browserSwitchClient.start(any(), any())
+            browserSwitchClient.start(context = any(), options = any<BrowserSwitchOptions>())
         } returns BrowserSwitchStartResult.Failure(browserSwitchError)
 
         val result = sut.launchWithUrl(
@@ -257,7 +259,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = createCheckoutDeepLinkUrl("fake-payer-id")
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeCheckoutAuthRequest(intent, authState)
                 as PayPalFinishStartResult.Success
         assertEquals("fake-order-id", result.orderId)
@@ -276,7 +278,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = createCheckoutDeepLinkUrl("")
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeCheckoutAuthRequest(intent, authState)
                 as PayPalFinishStartResult.Canceled
         assertEquals("fake-order-id", result.orderId)
@@ -294,7 +296,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = createCheckoutDeepLinkUrl("fake-payer-id")
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeCheckoutAuthRequest(intent, authState)
                 as PayPalFinishStartResult.Failure
         val expectedDescription =
@@ -314,7 +316,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = createCheckoutDeepLinkUrl("fake-payer-id")
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeCheckoutAuthRequest(intent, authState)
                 as PayPalFinishStartResult.Failure
         val expectedDescription =
@@ -335,7 +337,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = "com.example.app://testurl.com/checkout/cancel?PayerID=fake-payer-id".toUri()
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeCheckoutAuthRequest(intent, authState)
                 as PayPalFinishStartResult.Canceled
         assertEquals("fake-order-id", result.orderId)
@@ -353,7 +355,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = createVaultDeepLinkUrl("fake-approval-session-id")
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeVaultAuthRequest(intent, authState)
                 as PayPalFinishVaultResult.Success
         assertEquals("fake-approval-session-id", result.approvalSessionId)
@@ -373,7 +375,7 @@ class PayPalLauncherUnitTest {
         intent.data =
             "com.example.app://testurl.com/checkout/cancel?approval_session_id=fake-approval-session-id".toUri()
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeVaultAuthRequest(intent, authState)
         assertTrue(result is PayPalFinishVaultResult.Canceled)
     }
@@ -391,7 +393,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = "$cancelUrl?approval_session_id=fake-approval-session-id".toUri()
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeVaultAuthRequest(intent, authState)
         assertTrue(result is PayPalFinishVaultResult.Canceled)
     }
@@ -409,7 +411,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = "https://example.com/paypal-return?approval_session_id=fake-approval-session-id".toUri()
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeVaultAuthRequest(intent, authState)
         assertTrue(result is PayPalFinishVaultResult.Success)
     }
@@ -426,7 +428,7 @@ class PayPalLauncherUnitTest {
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
         intent.data = createVaultDeepLinkUrl("")
 
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
         val result = sut.completeVaultAuthRequest(intent, authState)
                 as PayPalFinishVaultResult.Failure
         val expectedDescription =
@@ -450,7 +452,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchWithUrl() launches with ORDER_ID token type and correct request code`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -477,7 +479,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchWithUrl() launches with VAULT_ID token type and correct request code`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -504,11 +506,11 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchWithUrl() returns error when browser switch fails`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val browserSwitchError = Exception("error message from browser switch")
         every {
-            browserSwitchClient.start(any(), any())
+            browserSwitchClient.start(context = any(), options = any<BrowserSwitchOptions>())
         } returns BrowserSwitchStartResult.Failure(browserSwitchError)
 
         val result =
@@ -526,7 +528,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchWithUrl() with AppLink sets appLinkUri and returnUrlScheme`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -555,7 +557,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchWithUrl() with null AppLink uses returnUrlScheme`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -583,7 +585,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchWithUrl() with vault token and AppLink works correctly`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -612,7 +614,7 @@ class PayPalLauncherUnitTest {
 
     @Test
     fun `launchWithUrl() with default parameters maintains backward compatibility`() {
-        sut = PayPalLauncher(browserSwitchClient)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient)
 
         val slot = slot<BrowserSwitchOptions>()
         every {
@@ -633,6 +635,116 @@ class PayPalLauncherUnitTest {
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("order-123")
             get { returnUrlScheme }.isEqualTo("custom_url_scheme")
+            get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/checkout"))
+            get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
+            get { appLinkUrl }.isEqualTo(null)
+        }
+    }
+
+    // ACTIVITY RESULT LAUNCHER TESTS
+
+    @Test
+    fun `launchWithUrl() with activity result launcher launches auth tab successfully`() {
+        val activityResultLauncher = mockk<ActivityResultLauncher<Intent>>(relaxed = true)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient, activityResultLauncher)
+        val slot = slot<BrowserSwitchOptions>()
+        every {
+            browserSwitchClient.start(activityResultLauncher, capture(slot), any())
+        } returns BrowserSwitchStartResult.Success
+
+        val result = sut.launchWithUrl(
+            uri = Uri.parse("https://paypal.com/checkout"),
+            token = "order-123",
+            tokenType = TokenType.ORDER_ID,
+            returnToAppStrategy = ReturnToAppStrategy.AppLink("https://example.com/return"),
+            context = activity,
+            cancelUrl = null
+        )
+
+        assertTrue(result is PayPalPresentAuthChallengeResult.Success)
+        val browserSwitchOptions = slot.captured
+        expectThat(browserSwitchOptions) {
+            get { metadata?.get("order_id") }.isEqualTo("order-123")
+            get { returnUrlScheme }.isEqualTo(null)
+            get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/checkout"))
+            get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
+            get { appLinkUrl }.isEqualTo("https://example.com/return")
+        }
+    }
+
+    @Test
+    fun `launchWithUrl() with activity result launcher and vault token works correctly`() {
+        val activityResultLauncher = mockk<ActivityResultLauncher<Intent>>(relaxed = true)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient, activityResultLauncher)
+        val slot = slot<BrowserSwitchOptions>()
+        every {
+            browserSwitchClient.start(activityResultLauncher, capture(slot), any())
+        } returns BrowserSwitchStartResult.Success
+
+        val result = sut.launchWithUrl(
+            uri = Uri.parse("https://paypal.com/vault"),
+            token = "setup-456",
+            tokenType = TokenType.VAULT_ID,
+            returnToAppStrategy = ReturnToAppStrategy.AppLink("https://example.com/vault/return"),
+            context = activity,
+            cancelUrl = null
+        )
+
+        assertTrue(result is PayPalPresentAuthChallengeResult.Success)
+        val browserSwitchOptions = slot.captured
+        expectThat(browserSwitchOptions) {
+            get { metadata?.get("setup_token_id") }.isEqualTo("setup-456")
+            get { returnUrlScheme }.isEqualTo(null)
+            get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/vault"))
+            get { requestCode }.isEqualTo(PAYPAL_VAULT)
+            get { appLinkUrl }.isEqualTo("https://example.com/vault/return")
+        }
+    }
+
+    @Test
+    fun `launchWithUrl() with activity result launcher returns error when browser switch fails`() {
+        val activityResultLauncher = mockk<ActivityResultLauncher<Intent>>(relaxed = true)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient, activityResultLauncher)
+        val browserSwitchError = Exception("Auth tab launch failed")
+        every {
+            browserSwitchClient.start(activityResultLauncher, any(), any())
+        } returns BrowserSwitchStartResult.Failure(browserSwitchError)
+
+        val result = sut.launchWithUrl(
+            uri = Uri.parse("https://paypal.com/checkout"),
+            token = "order-123",
+            tokenType = TokenType.ORDER_ID,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
+            context = activity,
+            cancelUrl = null
+        ) as PayPalPresentAuthChallengeResult.Failure
+
+        assertEquals("Auth tab launch failed", result.error.errorDescription)
+    }
+
+    @Test
+    fun `launchWithUrl() with activity result launcher and custom url scheme uses returnUrlScheme`() {
+        val activityResultLauncher = mockk<ActivityResultLauncher<Intent>>(relaxed = true)
+        sut = PayPalAuthChallengeHandler(browserSwitchClient, activityResultLauncher)
+        val slot = slot<BrowserSwitchOptions>()
+        every {
+            browserSwitchClient.start(activityResultLauncher, capture(slot), any())
+        } returns BrowserSwitchStartResult.Success
+
+        val result = sut.launchWithUrl(
+            uri = Uri.parse("https://paypal.com/checkout"),
+            token = "order-123",
+            tokenType = TokenType.ORDER_ID,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
+            context = activity,
+            cancelUrl = null
+        )
+
+        assertTrue(result is PayPalPresentAuthChallengeResult.Success)
+        val browserSwitchOptions = slot.captured
+        expectThat(browserSwitchOptions) {
+            get { metadata?.get("order_id") }.isEqualTo("order-123")
+            get { returnUrlScheme }.isEqualTo("com.example.app")
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/checkout"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
             get { appLinkUrl }.isEqualTo(null)
