@@ -26,7 +26,12 @@ class BrowserSwitchClient(
     fun start(
         context: Context,
         options: BrowserSwitchOptions
-    ): BrowserSwitchStartResult {
+    ): BrowserSwitchStartResult = validate(context, options) ?: launchCustomTab(context, options)
+
+    private fun validate(
+        context: Context,
+        options: BrowserSwitchOptions
+    ): BrowserSwitchStartResult.Failure? {
         val activity = context as? Activity
         val returnUrlScheme = options.returnUrlScheme
         val appLinkUrl = options.appLinkUrl
@@ -37,11 +42,18 @@ class BrowserSwitchClient(
         } else if (returnUrlScheme != null && !hasValidDeepLinkConfig(returnUrlScheme)) {
             Failure.ManifestDeepLinkConfigurationInvalid
         } else {
-            val cctOptions = ChromeCustomTabOptions(launchUri = options.targetUri)
-            when (chromeCustomTabsClient.launch(context, cctOptions)) {
-                LaunchChromeCustomTabResult.Success -> BrowserSwitchStartResult.Success
-                LaunchChromeCustomTabResult.ActivityNotFound -> Failure.NoWebBrowser
-            }
+            null
+        }
+    }
+
+    private fun launchCustomTab(
+        context: Context,
+        options: BrowserSwitchOptions
+    ): BrowserSwitchStartResult {
+        val cctOptions = ChromeCustomTabOptions(launchUri = options.targetUri)
+        return when (chromeCustomTabsClient.launch(context, cctOptions)) {
+            LaunchChromeCustomTabResult.Success -> BrowserSwitchStartResult.Success
+            LaunchChromeCustomTabResult.ActivityNotFound -> Failure.NoWebBrowser
         }
     }
 
@@ -79,18 +91,16 @@ class BrowserSwitchClient(
         options: BrowserSwitchOptions,
         context: Context
     ): BrowserSwitchStartResult {
-        // Check if Chrome supports auth tabs
-        if (!deviceInspector.isAuthTabSupported) {
-            // Fallback to custom tab implementation
-            return start(context, options)
+        val validationResult = validate(context, options)
+        return when {
+            validationResult != null -> validationResult
+            !deviceInspector.isAuthTabSupported -> launchCustomTab(context, options)
+            else -> authTabClient.launchAuthTab(
+                launchUri = options.targetUri,
+                activityResultLauncher = activityResultLauncher,
+                appLinkUrl = options.appLinkUrl,
+                returnUrlScheme = options.returnUrlScheme
+            )
         }
-
-        authTabClient.launchAuthTab(
-            launchUri = options.targetUri,
-            activityResultLauncher = activityResultLauncher,
-            appLinkUrl = options.appLinkUrl,
-            returnUrlScheme = options.returnUrlScheme
-        )
-        return BrowserSwitchStartResult.Success
     }
 }

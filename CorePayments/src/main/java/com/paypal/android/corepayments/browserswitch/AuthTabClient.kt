@@ -1,5 +1,6 @@
 package com.paypal.android.corepayments.browserswitch
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
@@ -17,40 +18,40 @@ class AuthTabClient {
      * @param activityResultLauncher Receives the Auth Tab result. Register it before the activity starts.
      * @param appLinkUrl The App Link return URL. Takes precedence over [returnUrlScheme].
      * @param returnUrlScheme The custom URL scheme return URL, used when [appLinkUrl] has no host and path.
-     * @throws IllegalArgumentException if neither a usable app link URL nor a return URL scheme is given.
+     * @return [BrowserSwitchStartResult.Success] once the Auth Tab is launched, or
+     * [BrowserSwitchStartResult.Failure] if there is no usable return URL or the launch is rejected.
      */
     fun launchAuthTab(
         launchUri: Uri,
         activityResultLauncher: ActivityResultLauncher<Intent>,
         appLinkUrl: String? = null,
         returnUrlScheme: String? = null
-    ) {
+    ): BrowserSwitchStartResult {
         val appLinkUri = appLinkUrl?.toUri()
         val redirectHost = appLinkUri?.host
         val redirectPath = appLinkUri?.path
         val authTabIntent = AuthTabIntent.Builder().build()
 
-        when {
-            redirectHost != null && redirectPath != null -> {
-                authTabIntent.launch(
-                    activityResultLauncher,
-                    launchUri,
-                    redirectHost,
-                    redirectPath
+        return try {
+            when {
+                redirectHost != null && redirectPath != null ->
+                    authTabIntent.launch(
+                        activityResultLauncher,
+                        launchUri,
+                        redirectHost,
+                        redirectPath
+                    )
+
+                returnUrlScheme != null ->
+                    authTabIntent.launch(activityResultLauncher, launchUri, returnUrlScheme)
+
+                else -> return BrowserSwitchStartResult.Failure(
+                    Exception("Either a valid appLinkUrl or a returnUrlScheme must be provided.")
                 )
             }
-
-            returnUrlScheme != null -> {
-                authTabIntent.launch(
-                    activityResultLauncher,
-                    launchUri,
-                    returnUrlScheme
-                )
-            }
-
-            else -> {
-                throw IllegalArgumentException("Either appLinkUrl or returnUrlScheme must be provided")
-            }
+            BrowserSwitchStartResult.Success
+        } catch (e: ActivityNotFoundException) {
+            BrowserSwitchStartResult.Failure(e)
         }
     }
 }

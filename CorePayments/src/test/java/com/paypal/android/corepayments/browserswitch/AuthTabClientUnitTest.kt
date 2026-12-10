@@ -1,15 +1,18 @@
 package com.paypal.android.corepayments.browserswitch
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.net.toUri
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,17 +69,56 @@ class AuthTabClientUnitTest {
     }
 
     @Test
-    fun `launchAuthTab throws when both appLinkUrl and returnUrlScheme are null`() {
-        val exception = assertThrows(IllegalArgumentException::class.java) {
-            sut.launchAuthTab(
-                launchUri = launchUri,
-                activityResultLauncher = activityResultLauncher,
-                appLinkUrl = null,
-                returnUrlScheme = null
-            )
-        }
+    fun `launchAuthTab returns failure when both appLinkUrl and returnUrlScheme are null`() {
+        val result = sut.launchAuthTab(
+            launchUri = launchUri,
+            activityResultLauncher = activityResultLauncher,
+            appLinkUrl = null,
+            returnUrlScheme = null
+        )
 
-        assert(exception.message == "Either appLinkUrl or returnUrlScheme must be provided")
+        assertTrue(result is BrowserSwitchStartResult.Failure)
+        verify(exactly = 0) { activityResultLauncher.launch(any()) }
+    }
+
+    @Test
+    fun `launchAuthTab returns failure when appLinkUrl has no host and there is no returnUrlScheme`() {
+        val result = sut.launchAuthTab(
+            launchUri = launchUri,
+            activityResultLauncher = activityResultLauncher,
+            appLinkUrl = "not a url",
+            returnUrlScheme = null
+        )
+
+        assertTrue(result is BrowserSwitchStartResult.Failure)
+        verify(exactly = 0) { activityResultLauncher.launch(any()) }
+    }
+
+    @Test
+    fun `launchAuthTab returns success when launched`() {
+        val result = sut.launchAuthTab(
+            launchUri = launchUri,
+            activityResultLauncher = activityResultLauncher,
+            appLinkUrl = null,
+            returnUrlScheme = "com.example.app"
+        )
+
+        assertTrue(result is BrowserSwitchStartResult.Success)
+    }
+
+    @Test
+    fun `launchAuthTab returns failure when no activity can handle the auth tab`() {
+        val error = ActivityNotFoundException("no browser")
+        every { activityResultLauncher.launch(any()) } throws error
+
+        val result = sut.launchAuthTab(
+            launchUri = launchUri,
+            activityResultLauncher = activityResultLauncher,
+            appLinkUrl = null,
+            returnUrlScheme = "com.example.app"
+        )
+
+        assertSame(error, (result as BrowserSwitchStartResult.Failure).error)
     }
 
     @Test

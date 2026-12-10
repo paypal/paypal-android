@@ -65,6 +65,8 @@ class BrowserSwitchClientUnitTest {
     @Test
     fun `start with activity result launcher launches auth tab`() {
         every { deviceInspector.isAuthTabSupported } returns true
+        every { deviceInspector.isDeepLinkConfiguredInManifest(any()) } returns true
+        every { authTabClient.launchAuthTab(any(), any(), any(), any()) } returns BrowserSwitchStartResult.Success
 
         val activityResultLauncher = mockk<ActivityResultLauncher<Intent>>(relaxed = true)
         val options = BrowserSwitchOptions(
@@ -91,6 +93,8 @@ class BrowserSwitchClientUnitTest {
     @Test
     fun `start with activity result launcher and appLinkUrl passes appLinkUrl to auth tab`() {
         every { deviceInspector.isAuthTabSupported } returns true
+        every { deviceInspector.isDeepLinkConfiguredInManifest(any()) } returns true
+        every { authTabClient.launchAuthTab(any(), any(), any(), any()) } returns BrowserSwitchStartResult.Success
 
         val activityResultLauncher = mockk<ActivityResultLauncher<Intent>>(relaxed = true)
         val options = BrowserSwitchOptions(
@@ -204,5 +208,51 @@ class BrowserSwitchClientUnitTest {
         val message = (result as BrowserSwitchStartResult.Failure).error.message
         val expected = "The properties 'returnUrlScheme' and 'appLinkUrl' cannot both be null."
         assertEquals(expected, message)
+    }
+
+    @Test
+    fun `start with activity result launcher returns the auth tab failure`() {
+        every { deviceInspector.isAuthTabSupported } returns true
+        every { deviceInspector.isDeepLinkConfiguredInManifest(any()) } returns true
+        val failure = BrowserSwitchStartResult.Failure(Exception("launch failed"))
+        every { authTabClient.launchAuthTab(any(), any(), any(), any()) } returns failure
+
+        val result = sut.start(mockk(relaxed = true), browserSwitchOptions, appContext)
+
+        assertEquals(failure, result)
+    }
+
+    @Test
+    fun `start with activity result launcher fails when the AndroidManifest is not configured for deep linking`() {
+        every { deviceInspector.isAuthTabSupported } returns true
+        every { deviceInspector.isDeepLinkConfiguredInManifest("example.return.url.scheme") } returns false
+
+        val result = sut.start(mockk(relaxed = true), browserSwitchOptions, appContext)
+
+        assertTrue(result is BrowserSwitchStartResult.Failure)
+        verify(exactly = 0) { authTabClient.launchAuthTab(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `start with activity result launcher fails when return url scheme and app link url are both null`() {
+        every { deviceInspector.isAuthTabSupported } returns true
+        val invalidOptions = browserSwitchOptions.copy(returnUrlScheme = null, appLinkUrl = null)
+
+        val result = sut.start(mockk(relaxed = true), invalidOptions, appContext)
+
+        assertTrue(result is BrowserSwitchStartResult.Failure)
+        verify(exactly = 0) { authTabClient.launchAuthTab(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `start with activity result launcher fails when the source activity is finishing`() {
+        every { deviceInspector.isAuthTabSupported } returns true
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).get()
+        activity.finish()
+
+        val result = sut.start(mockk(relaxed = true), browserSwitchOptions, activity)
+
+        assertTrue(result is BrowserSwitchStartResult.Failure)
+        verify(exactly = 0) { authTabClient.launchAuthTab(any(), any(), any(), any()) }
     }
 }
