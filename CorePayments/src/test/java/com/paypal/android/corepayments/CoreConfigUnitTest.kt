@@ -1,6 +1,7 @@
 package com.paypal.android.corepayments
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoreConfigUnitTest {
