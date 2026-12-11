@@ -43,6 +43,7 @@ plugins {
     alias libs.plugins.detekt
     alias libs.plugins.dokka
     alias libs.plugins.nexus.publishPlugin
+    alias libs.plugins.kotlinx.kover apply false
 }
 
 version modules.sdkVersionName // we add it here so that nexus automatically chooses staging or snapshot repo
