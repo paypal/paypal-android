@@ -24,7 +24,6 @@ jobs:
         uses: mi-kas/kover-report@v2
         with:
           path: |
-            ${{ github.workspace }}/build/reports/kover/report.xml
             ${{ github.workspace }}/CorePayments/build/reports/kover/report.xml
             ${{ github.workspace }}/CardPayments/build/reports/kover/report.xml
             ${{ github.workspace }}/PayPalPayments/build/reports/kover/report.xml

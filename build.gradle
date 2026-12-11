@@ -43,7 +43,7 @@ plugins {
     alias libs.plugins.detekt
     alias libs.plugins.dokka
     alias libs.plugins.nexus.publishPlugin
-    alias libs.plugins.kotlinx.kover
+    alias libs.plugins.kotlinx.kover apply false
 }
 
 version modules.sdkVersionName // we add it here so that nexus automatically chooses staging or snapshot repo
@@ -78,12 +78,6 @@ dependencies {
     dokka project(":PaymentButtons")
     dokka project(":PayPalPayments")
     dokkaPlugin libs.dokka.android
-
-    // Ref: https://github.com/Kotlin/kotlinx-kover
-    kover project(":CorePayments")
-    kover project(":CardPayments")
-    kover project(":FraudProtection")
-    kover project(":PayPalPayments")
 }
 
 dokka {
