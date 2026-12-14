@@ -9,7 +9,12 @@ apiValidation {
 }
 
 android {
-    namespace 'com.paypal.android.venmo'
+    namespace = 'com.paypal.android.venmo'
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     java {
         toolchain {
             languageVersion = modules.kotlinToolchainLanguageVersion
@@ -19,7 +24,6 @@ android {
     defaultConfig {
         compileSdk modules.androidCompileSdk
         minSdkVersion modules.androidMinSdkVersion
-        targetSdkVersion modules.androidTargetVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles "consumer-rules.pro"
     }
@@ -40,7 +44,12 @@ android {
     kotlinOptions {
         jvmTarget = modules.kotlinJvmTarget
     }
-    namespace 'com.paypal.android.venmo'
+    lint {
+        targetSdk = 35
+    }
+    testOptions {
+        targetSdk = 35
+    }
 }
 
 dependencies {
