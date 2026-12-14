@@ -16,9 +16,9 @@ android {
 publishing {
     publications {
         release(MavenPublication) {
-            groupId group
-            version project.ext.version
-            artifactId project.ext.name
+            groupId = group
+            version = project.ext.version
+            artifactId = project.ext.name
 
             afterEvaluate {
                 from components.release

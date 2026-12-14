@@ -12,7 +12,12 @@ apiValidation {
 }
 
 android {
-    namespace 'com.paypal.android.cardpayments'
+    namespace = 'com.paypal.android.cardpayments'
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     java {
         toolchain {
             languageVersion = modules.kotlinToolchainLanguageVersion
@@ -22,7 +27,6 @@ android {
     defaultConfig {
         compileSdk modules.androidCompileSdk
         minSdkVersion modules.androidMinSdkVersion
-        targetSdkVersion modules.androidTargetVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles "consumer-rules.pro"
     }
@@ -44,13 +48,17 @@ android {
         jvmTarget = modules.kotlinJvmTarget
     }
 
-    lintOptions {
-        lintConfig file('../lint.xml')
-        abortOnError true
-        warningsAsErrors true
-    }
 
-    testOptions.unitTests.includeAndroidResources true
+    testOptions.unitTests.includeAndroidResources = true
+    testOptions {
+        targetSdk = 35
+    }
+    lint {
+        abortOnError = true
+        lintConfig = file('../lint.xml')
+        warningsAsErrors = true
+        targetSdk = 35
+    }
 }
 
 dependencies {

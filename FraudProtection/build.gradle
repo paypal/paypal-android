@@ -10,7 +10,12 @@ apiValidation {
 }
 
 android {
-    namespace 'com.paypal.android.fraudprotection'
+    namespace = 'com.paypal.android.fraudprotection'
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     java {
         toolchain {
             languageVersion = modules.kotlinToolchainLanguageVersion
@@ -20,7 +25,6 @@ android {
     defaultConfig {
         compileSdk modules.androidCompileSdk
         minSdkVersion modules.androidMinSdkVersion
-        targetSdkVersion modules.androidTargetVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles "consumer-rules.pro"
     }
@@ -44,8 +48,11 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+        targetSdk = 35
     }
-    namespace 'com.paypal.android.fraudprotection'
+    lint {
+        targetSdk = 35
+    }
 }
 
 dependencies {
