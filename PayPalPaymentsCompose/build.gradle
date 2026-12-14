@@ -3,6 +3,7 @@ plugins {
     alias libs.plugins.kotlinAndroid
     alias libs.plugins.binaryCompatibilityValidator
     alias libs.plugins.dokka
+    alias(libs.plugins.compose.compiler)
 }
 
 apiValidation {
@@ -44,10 +45,6 @@ android {
 
     buildFeatures {
         compose true
-    }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion "1.5.14"
     }
 }
 

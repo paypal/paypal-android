@@ -43,7 +43,9 @@ plugins {
     alias libs.plugins.detekt
     alias libs.plugins.dokka
     alias libs.plugins.nexus.publishPlugin
-    alias(libs.plugins.kotlin.compose) apply false
+    // Ref: https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler?utm_source=android-studio-app&utm_medium=app
+    // Ref: https://android-developers.googleblog.com/2024/04/jetpack-compose-compiler-moving-to-kotlin-repository.html
+    alias(libs.plugins.compose.compiler) apply false
 }
 
 version = modules.sdkVersionName // we add it here so that nexus automatically chooses staging or snapshot repo
