@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.core.net.toUri
 import com.paypal.android.corepayments.CoreConfig
 import com.paypal.android.corepayments.HttpRoundTripTiming
@@ -15,17 +16,18 @@ import com.paypal.android.corepayments.api.CreateShopperSessionWithAppSwitchElig
 import com.paypal.android.corepayments.common.DeviceInspector
 import com.paypal.android.corepayments.linkType
 import com.paypal.android.corepayments.model.APIResult
-import com.paypal.android.corepayments.model.CreateShopperSessionWithAppSwitchEligibilityResponse
 import com.paypal.android.corepayments.model.CreateShopperSessionWithAppSwitchEligibilityParams
+import com.paypal.android.corepayments.model.CreateShopperSessionWithAppSwitchEligibilityResponse
 import com.paypal.android.corepayments.model.TokenType
+import com.paypal.android.corepayments.returnUrl
 import com.paypal.android.corepayments.usecase.GetReturnToAppStrategyResult
 import com.paypal.android.corepayments.usecase.GetReturnToAppStrategyUseCase
 import com.paypal.android.paypalpayments.analytics.AnalyticsEventParams
 import com.paypal.android.paypalpayments.analytics.CreatePayPalSessionEvent
 import com.paypal.android.paypalpayments.analytics.LatencyEndpoint
 import com.paypal.android.paypalpayments.analytics.LatencyFlow
-import com.paypal.android.paypalpayments.analytics.PayPalEvent
 import com.paypal.android.paypalpayments.analytics.PayPalAnalytics
+import com.paypal.android.paypalpayments.analytics.PayPalEvent
 import com.paypal.android.paypalpayments.analytics.PresentationType
 import com.paypal.android.paypalpayments.errors.PayPalError
 import com.paypal.android.paypalpayments.usecase.GetEffectiveReturnUrlConfigUseCase
@@ -36,6 +38,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
 
 /**
  * Use this client to approve an order using PayPal web checkout.
@@ -53,6 +56,7 @@ class PayPalClient internal constructor(
     private val createShopperSessionAPI: CreateShopperSessionWithAppSwitchEligibilityAPI,
     private val getReturnToAppStrategyUseCase: GetReturnToAppStrategyUseCase,
     private val getEffectiveReturnUrlConfigUseCase: GetEffectiveReturnUrlConfigUseCase,
+    private val applicationContext: Context,
     private val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob()),
 ) {
 
@@ -81,6 +85,7 @@ class PayPalClient internal constructor(
         ),
         getReturnToAppStrategyUseCase = GetReturnToAppStrategyUseCase(context.applicationContext),
         getEffectiveReturnUrlConfigUseCase = GetEffectiveReturnUrlConfigUseCase(),
+        applicationContext = context.applicationContext
     )
 
     // region Public API & Core Flow
@@ -211,16 +216,63 @@ class PayPalClient internal constructor(
         }
     }
 
-    suspend fun prepareAuthChallenge(orderId: String): PayPalAuthChallenge? =
-        shopperSessionDeferred?.let { deferred ->
-            val deferredSession = deferred.await()
-            shopperSessionDeferred = null
-            deferredSession?.let { session ->
+    // Ref: https://github.com/GoogleChrome/android-browser-helper/blob/98a2586d9e6a89a609eca065b7e93d0236b3f8e7/demos/custom-tabs-auth-tab/src/main/java/com/google/androidbrowserhelper/demos/customtabsauthtab/AuthManager.java#L70
+    private fun hasAuthTabSupport(): Boolean =
+        CustomTabsClient.getPackageName(applicationContext, null)?.let { packageName ->
+            CustomTabsClient.isAuthTabSupported(applicationContext, packageName)
+        } ?: false
+
+    suspend fun prepareAuthChallenge(orderId: String): PayPalPrepareAuthChallengeResult {
+        val deferred = shopperSessionDeferred
+        shopperSessionDeferred = null
+        return if (deferred == null) {
+            PayPalPrepareAuthChallengeResult.Failure(PayPalError.sessionNotCreatedError)
+        } else {
+            try {
+                val session = deferred.await() ?: throw PayPalError.sessionCreationFailedError
                 appSwitchEnabled = session.appSwitchEligible && canAttemptPayPalAppSwitch()
+
+                val returnToAppStrategy = getReturnToAppStrategyOrNull() ?: throw PayPalSDKError(
+                    123,
+                    "TODO: implement error handling"
+                )
+
                 val launchUri = session.getLaunchUri(orderId)
-                PayPalAuthChallenge(launchUri = launchUri)
+                val authChallenge = when (returnToAppStrategy) {
+                    is ReturnToAppStrategy.AppLink -> {
+                        val appLinkUri = returnToAppStrategy.appLinkUrl.toUri()
+                        // TODO: handle error
+                        val redirectHost = appLinkUri.host!!
+                        val redirectPath = appLinkUri.path!!
+                        if (hasAuthTabSupport()) {
+                            PayPalAuthChallenge.AuthTabWithRedirectHostAndPath(launchUri, redirectHost, redirectPath)
+                        } else {
+                            PayPalAuthChallenge.ChromeCustomTab(launchUri)
+                        }
+                    }
+                    is ReturnToAppStrategy.CustomUrlScheme -> {
+                        returnToAppStrategy.urlScheme
+                        if (hasAuthTabSupport()) {
+                            val returnUrlScheme = returnToAppStrategy.returnUrl
+                            PayPalAuthChallenge.AuthTabWithRedirectScheme(launchUri, returnUrlScheme)
+                        } else {
+                            PayPalAuthChallenge.ChromeCustomTab(launchUri)
+                        }
+                    }
+                }
+
+                // TODO: create pending state and add it to the session store
+                // TODO: pre-validate browser switch
+//                val cancelUrl = returnToAppUrlConfig?.let {
+//                    getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
+//                }
+                PayPalPrepareAuthChallengeResult.Success(authChallenge)
+            } catch (e: Exception) {
+                val reason = e as? PayPalSDKError ?: PayPalError.unknownError
+                PayPalPrepareAuthChallengeResult.Failure(reason)
             }
         }
+    }
 
     /**
      * Initiates PayPal vault using the session pre-warmed by [createPayPalSession].
