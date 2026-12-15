@@ -16,7 +16,7 @@ buildscript {
             "demoAppVersionCode"  : 4,
             "androidMinSdkVersion": 23,
             "androidTargetVersion": 35,
-            "androidCompileSdk": 35,
+            "androidCompileSdk": 36,
             "sourceCompatibility": JavaVersion.VERSION_1_8,
             "targetCompatibility": JavaVersion.VERSION_1_8,
             "kotlinJvmTarget": JavaVersion.VERSION_1_8.toString(),
@@ -43,9 +43,12 @@ plugins {
     alias libs.plugins.detekt
     alias libs.plugins.dokka
     alias libs.plugins.nexus.publishPlugin
+    // Ref: https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler?utm_source=android-studio-app&utm_medium=app
+    // Ref: https://android-developers.googleblog.com/2024/04/jetpack-compose-compiler-moving-to-kotlin-repository.html
+    alias(libs.plugins.compose.compiler) apply false
 }
 
-version modules.sdkVersionName // we add it here so that nexus automatically chooses staging or snapshot repo
+version = modules.sdkVersionName // we add it here so that nexus automatically chooses staging or snapshot repo
 
 nexusPublishing {
     repositories {
