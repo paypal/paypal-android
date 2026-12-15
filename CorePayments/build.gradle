@@ -13,7 +13,12 @@ apiValidation {
 }
 
 android {
-    namespace 'com.paypal.android.corepayments'
+    namespace = 'com.paypal.android.corepayments'
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     java {
         toolchain {
             languageVersion = modules.kotlinToolchainLanguageVersion
@@ -23,7 +28,6 @@ android {
     defaultConfig {
         compileSdk modules.androidCompileSdk
         minSdkVersion modules.androidMinSdkVersion
-        targetSdkVersion modules.androidTargetVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles "consumer-rules.pro"
         buildConfigField "String", "CLIENT_SDK_VERSION", "\"${requireExists(rootProject.version)}\""
@@ -45,22 +49,17 @@ android {
     kotlinOptions {
         jvmTarget = modules.kotlinJvmTarget
     }
-
-    lintOptions {
-        lintConfig file('../lint.xml')
-        abortOnError true
-        warningsAsErrors true
-    }
     packagingOptions {
-        // Ref: https://stackoverflow.com/a/44767574
-        exclude 'META-INF/AL2.0'
-        exclude 'META-INF/LGPL2.1'
+        resources {
+            excludes += ['META-INF/AL2.0', 'META-INF/LGPL2.1']
+        }
     }
+
 
     // Ref: https://stackoverflow.com/a/37593189
     testOptions {
         unitTests {
-            includeAndroidResources true
+            includeAndroidResources = true
             all {
                 // workaround for spying on java.net.URL in Http module
                 // Ref: https://mockk.io/doc/md/jdk16-access-exceptions.html
@@ -68,6 +67,13 @@ android {
                 jvmArgs("--add-opens", "java.base/java.net=ALL-UNNAMED")
             }
         }
+        targetSdk = 35
+    }
+    lint {
+        abortOnError = true
+        lintConfig = file('../lint.xml')
+        warningsAsErrors = true
+        targetSdk = 35
     }
 }
 
@@ -78,6 +84,7 @@ dependencies {
     implementation libs.kotlin.stdLib
     implementation libs.kotlinx.coroutinesAndroid
     implementation libs.kotlinx.serializationJson
+    implementation libs.androidx.activity.ktx
 
     testImplementation libs.json
     testImplementation libs.jsonAssert
