@@ -1,6 +1,7 @@
 package com.paypal.android.ui.paypalcompose
 
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,15 +14,19 @@ import com.paypal.android.fraudprotection.PayPalDataCollector
 import com.paypal.android.fraudprotection.PayPalDataCollectorRequest
 import com.paypal.android.models.OrderRequest
 import com.paypal.android.paypalpayments.PayPalCheckoutFundingSource
+import com.paypal.android.paypalpayments.PayPalClient
 import com.paypal.android.paypalpayments.PayPalFinishStartResult
+import com.paypal.android.paypalpayments.PayPalResultCallbackV2
 import com.paypal.android.paypalpayments.PayPalUserAction
 import com.paypal.android.paypalpayments.PayPalUserIdentity
+import com.paypal.android.paypalpayments.compose.PayPalLauncherResultV2
 import com.paypal.android.uishared.enums.StoreInVaultOption
 import com.paypal.android.uishared.state.ActionState
 import com.paypal.android.usecase.CompleteOrderUseCase
 import com.paypal.android.usecase.CreateOrderUseCase
 import com.paypal.android.ui.paypal.PayPalUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -34,6 +39,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class PayPalCheckoutComposeViewModel @Inject constructor(
+    @ApplicationContext val applicationContext: Context,
     val createOrderUseCase: CreateOrderUseCase,
     val completeOrderUseCase: CompleteOrderUseCase,
     customEnvironmentRepository: CustomEnvironmentRepository,
@@ -48,6 +54,7 @@ class PayPalCheckoutComposeViewModel @Inject constructor(
     )
 
     private val payPalDataCollector = PayPalDataCollector(coreConfig)
+    private val paypalClient: PayPalClient = PayPalClient(applicationContext, coreConfig)
 
     private val _uiState = MutableStateFlow(PayPalUiState())
     val uiState = _uiState.asStateFlow()
@@ -139,6 +146,30 @@ class PayPalCheckoutComposeViewModel @Inject constructor(
         payPalCheckoutState = ActionState.Failure(Exception("Create an order to continue."))
     }
 
+    fun onFinishStartV2(result: PayPalLauncherResultV2) =
+        paypalClient.finishStart(Intent(Intent.ACTION_VIEW, result.data))?.let { payPalAuthResult ->
+            when (payPalAuthResult) {
+                is PayPalFinishStartResult.Success -> {
+                    payPalCheckoutState = ActionState.Success(payPalAuthResult)
+                }
+
+                is PayPalFinishStartResult.Canceled -> {
+                    val error = Exception("USER CANCELED")
+                    payPalCheckoutState = ActionState.Failure(error)
+                }
+
+                is PayPalFinishStartResult.Failure -> {
+                    Log.i(TAG, "Checkout Error: ${payPalAuthResult.error.errorDescription}")
+                    payPalCheckoutState = ActionState.Failure(payPalAuthResult.error)
+                }
+
+                PayPalFinishStartResult.NoResult -> {
+                    // no result; re-enable PayPal button so user can retry
+                    payPalCheckoutState = ActionState.Idle
+                }
+            }
+        }
+
     fun onFinishStartResult(result: PayPalFinishStartResult) {
         Log.d(TAG, "finishStart result: $result")
         when (result) {
@@ -172,5 +203,10 @@ class PayPalCheckoutComposeViewModel @Inject constructor(
                     completeOrderUseCase(orderId, intentOption, cmid).mapToActionState()
             }
         }
+    }
+
+    fun requestPayPalAuthChallenge( callback: PayPalResultCallbackV2 ) {
+        val orderId = createdOrderId
+        paypalClient.startV2(orderId!!, callback)
     }
 }

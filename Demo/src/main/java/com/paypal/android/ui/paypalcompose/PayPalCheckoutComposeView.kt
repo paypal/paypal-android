@@ -1,6 +1,7 @@
 package com.paypal.android.ui.paypalcompose
 
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -22,6 +24,7 @@ import com.paypal.android.corepayments.model.TokenType
 import com.paypal.android.DemoConstants
 import com.paypal.android.paypalpayments.compose.PayPalLauncher
 import com.paypal.android.paypalpayments.compose.rememberPayPalLauncher
+import com.paypal.android.paypalpayments.compose.rememberPayPalLauncherV2
 import com.paypal.android.ui.paypal.PayPalCheckoutResultView
 import com.paypal.android.ui.paypal.PayPalUiState
 import com.paypal.android.uishared.components.ActionButtonColumn
@@ -53,6 +56,11 @@ fun PayPalCheckoutComposeView(
     }
 
     val context = LocalContext.current
+
+    val payPalLauncherV2 = rememberPayPalLauncherV2 { result ->
+        viewModel.onFinishStartV2(result)
+    }
+
     val payPalLauncher = rememberPayPalLauncher(viewModel.coreConfig) { result ->
         Log.d(TAG, "Checkout result: $result")
         viewModel.onFinishStartResult(result)
@@ -68,7 +76,11 @@ fun PayPalCheckoutComposeView(
     ) {
         Step1CreateOrder(uiState, viewModel, payPalLauncher)
         if (uiState.isCreateOrderSuccessful) {
-            Step2StartCheckout(uiState, viewModel, payPalLauncher)
+            Step2StartCheckout(uiState, viewModel, payPalLauncher) {
+                viewModel.requestPayPalAuthChallenge() { authChallenge ->
+                    launcher.start(authChallenge)
+                }
+            }
         }
         if (uiState.isPayPalCheckoutSuccessful) {
             Step3CompleteOrder(uiState, viewModel)
@@ -161,7 +173,7 @@ private fun Step2StartCheckout(
                     activity == null -> Unit
                     orderId == null -> viewModel.onMissingOrder()
                     else -> {
-                        viewModel.onCheckoutStarting()
+
                         payPalLauncher.start(activity, orderId)
                     }
                 }

@@ -55,6 +55,7 @@ dependencies {
     implementation libs.compose.runtime
     implementation libs.compose.ui
     implementation libs.androidx.activity.compose
+    api libs.androidx.browser
 
     testImplementation libs.junit
     testImplementation libs.mockk

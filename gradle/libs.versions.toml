@@ -1,7 +1,7 @@
 [versions]
 androidGradlePlugin = "9.5.3"
 androidxAppcompat = "1.7.1"
-androidxBrowser="1.9.0"
+androidxBrowser="1.10.0"
 androidxComposeBom = "2024.10.01"
 androidxCoreKtx = "1.6.0"
 androidxEspressoCore = "3.7.0"

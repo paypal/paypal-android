@@ -43,6 +43,7 @@ class PayPalAuthChallengeHandler internal constructor(
     val isAuthTabSupported: Boolean
         get() = browserSwitchClient.isAuthTabSupported
 
+
     fun launchWithUrl(
         context: Context,
         uri: Uri,

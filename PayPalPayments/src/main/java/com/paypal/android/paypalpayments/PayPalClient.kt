@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.MainThread
 import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
@@ -37,6 +38,25 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+class PayPalCheckoutAuthChallenge internal constructor(
+    val uri: Uri,
+    val token: String,
+    val tokenType: TokenType,
+    val returnToAppStrategy: ReturnToAppStrategy,
+    val cancelUrl: String?
+)
+
+fun interface PayPalResultCallbackV2 {
+
+    /**
+     * Called when the PayPal start or vault operation completes.
+     *
+     * @param result [PayPalPresentAuthChallengeResult] result with details
+     */
+    @MainThread
+    fun onPayPalResult(result: PayPalCheckoutAuthChallenge)
+}
 
 /**
  * Use this client to approve an order using PayPal web checkout.
@@ -137,6 +157,65 @@ class PayPalClient internal constructor(
 
         shopperSessionDeferred = applicationScope.async {
             createShopperSessionWithAppSwitchEligibility("ppcp_android", tokenType, urlConfig, userIdentity, userAction)
+        }
+    }
+
+    fun startV2(
+        orderId: String,
+        callback: PayPalResultCallbackV2,
+    ) {
+        val startTime = System.currentTimeMillis()
+        val urlConfig = returnToAppUrlConfig
+        val deferred = shopperSessionDeferred
+        if (deferred == null) {
+            initAnalyticsEventParams()
+        }
+        analyticsEventParams = analyticsEventParams.copy(
+            orderIdOrSetupTokenId = orderId,
+            isVault = false,
+        )
+//        if (urlConfig != null && !urlConfig.isValid()) {
+//            notifyCheckoutReturnToAppUrlConfigInvalid(orderId, callback, startTime)
+//            return
+//        }
+//        if (deferred == null) {
+//            notifyCheckoutSessionNotStarted(callback, startTime)
+//            return
+//        }
+        applicationScope.launch {
+            try {
+                val shopperSession = deferred!!.await()
+                shopperSessionDeferred = null
+                analytics.notify(PayPalEvent.STARTED, params = analyticsEventParams)
+
+                if (shopperSession != null) {
+                    val result = launchV2(
+                        shopperSession = shopperSession,
+                        token = orderId,
+                        tokenType = TokenType.ORDER_ID,
+                        startTime = startTime,
+                    )
+                    withContext(Dispatchers.Main) {
+                        callback.onPayPalResult(result)
+                    }
+                } else {
+                    throw PayPalError.sessionCreationFailedError
+                }
+            } catch (e: Exception) {
+                analytics.notify(
+                    event = PayPalEvent.FAILED,
+                    params = analyticsEventParams,
+                    errorDescription = e.message
+                )
+                shopperSessionDeferred = null
+                withContext(Dispatchers.Main) {
+//                    callback.onPayPalResult(
+//                        PayPalPresentAuthChallengeResult.Failure(
+//                            e as? PayPalSDKError ?: PayPalError.unknownError
+//                        )
+//                    )
+                }
+            }
         }
     }
 
@@ -347,6 +426,7 @@ class PayPalClient internal constructor(
             logCheckoutResult(result)
             if (result != PayPalFinishStartResult.NoResult) {
                 sessionStore.clear()
+                sessionStore.clear()
             }
             result
         }
@@ -445,6 +525,38 @@ class PayPalClient internal constructor(
         )
         logPresentAuthChallengeResult(result, isVault, startTime, endTime)
         return result
+    }
+
+    private fun launchV2(
+        shopperSession: CreateShopperSessionWithAppSwitchEligibilityResponse,
+        token: String,
+        tokenType: TokenType,
+        startTime: Long,
+    ): PayPalCheckoutAuthChallenge {
+        val isVault = tokenType == TokenType.VAULT_ID
+
+        // Shouldn't return null in practice: start()/vault() already validate urlConfig before here.
+        val returnToAppStrategy = getReturnToAppStrategyOrNull()!!
+//            ?: return handleReturnToAppStrategyFailure(startTime = startTime, isVault = isVault)
+        appSwitchEnabled = shopperSession.appSwitchEligible && canAttemptPayPalAppSwitch()
+        analyticsEventParams = analyticsEventParams.copy(
+            appSwitchEnabled = appSwitchEnabled,
+            linkType = returnToAppStrategy.linkType,
+            authTabSupported = authChallengeHandler.isAuthTabSupported,
+        )
+        val launchUri = shopperSession.getLaunchUri(token)
+        analyticsEventParams = analyticsEventParams.copy(url = launchUri.toString())
+        if (appSwitchEnabled) {
+            analytics.notify(PayPalEvent.APP_SWITCH_STARTED, params = analyticsEventParams)
+        } else {
+            analytics.notify(PayPalEvent.AUTH_CHALLENGE_PRESENTATION_STARTED, params = analyticsEventParams)
+        }
+        val endTime = System.currentTimeMillis()
+
+        val cancelUrl = returnToAppUrlConfig?.let {
+            getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
+        }
+        return PayPalCheckoutAuthChallenge(uri = launchUri, token = token, tokenType = tokenType, returnToAppStrategy = returnToAppStrategy, cancelUrl = cancelUrl)
     }
 
     /**

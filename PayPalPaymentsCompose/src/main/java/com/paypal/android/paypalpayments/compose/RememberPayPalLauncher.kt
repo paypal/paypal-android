@@ -1,10 +1,12 @@
 package com.paypal.android.paypalpayments.compose
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.browser.auth.AuthTabIntent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +23,33 @@ import com.paypal.android.corepayments.CoreConfig
 import com.paypal.android.paypalpayments.PayPalAuthChallengeHandler
 import com.paypal.android.paypalpayments.PayPalClient
 import com.paypal.android.paypalpayments.PayPalFinishStartResult
+
+data class PayPalLauncherResultV2(val resultCode: Int, val data: Uri)
+
+@Composable
+fun rememberPayPalLauncherV2(onResult: (PayPalLauncherResultV2) -> Unit) = rememberLauncherForActivityResult(
+    contract = AuthTabIntent.AuthenticateUserResultContract(),
+    onResult = { result ->
+        when (result.resultCode) {
+            AuthTabIntent.RESULT_OK -> {
+                result.resultUri?.let { uri -> onResult(PayPalLauncherResultV2(result.resultCode, uri)) }
+//                result.resultUri?.let { uri -> onAuthSuccess(uri) }
+            }
+            AuthTabIntent.RESULT_CANCELED -> {
+//                onAuthError("Sign-in canceled by user.")
+            }
+            AuthTabIntent.RESULT_VERIFICATION_FAILED -> {
+//                onAuthError("Digital Asset Links verification failed.")
+            }
+            AuthTabIntent.RESULT_VERIFICATION_TIMED_OUT -> {
+//                onAuthError("Verification timed out.")
+            }
+            else -> {
+//                onAuthError("Authentication failed.")
+            }
+        }
+    }
+)
 
 /**
  * Creates and remembers a [PayPalLauncher] that starts PayPal checkout and reports the outcome
