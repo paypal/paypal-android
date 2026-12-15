@@ -222,6 +222,39 @@ class PayPalClient internal constructor(
             CustomTabsClient.isAuthTabSupported(applicationContext, packageName)
         } ?: false
 
+    private fun createAuthChallenge(launchUri: Uri): PayPalAuthChallenge {
+        val returnToAppStrategy = getReturnToAppStrategyOrNull() ?: throw PayPalSDKError(
+            123,
+            "TODO: implement error handling"
+        )
+        return when (returnToAppStrategy) {
+            is ReturnToAppStrategy.AppLink -> {
+                val appLinkUri = returnToAppStrategy.appLinkUrl.toUri()
+                // TODO: handle error
+                val redirectHost = appLinkUri.host!!
+                val redirectPath = appLinkUri.path!!
+                if (hasAuthTabSupport()) {
+                    PayPalAuthChallenge.AuthTabWithRedirectHostAndPath(
+                        launchUri,
+                        redirectHost,
+                        redirectPath
+                    )
+                } else {
+                    PayPalAuthChallenge.ChromeCustomTab(launchUri)
+                }
+            }
+            is ReturnToAppStrategy.CustomUrlScheme -> {
+                returnToAppStrategy.urlScheme
+                if (hasAuthTabSupport()) {
+                    val returnUrlScheme = returnToAppStrategy.returnUrl
+                    PayPalAuthChallenge.AuthTabWithRedirectScheme(launchUri, returnUrlScheme)
+                } else {
+                    PayPalAuthChallenge.ChromeCustomTab(launchUri)
+                }
+            }
+        }
+    }
+
     suspend fun prepareAuthChallenge(orderId: String): PayPalPrepareAuthChallengeResult {
         val deferred = shopperSessionDeferred
         shopperSessionDeferred = null
@@ -232,40 +265,14 @@ class PayPalClient internal constructor(
                 val session = deferred.await() ?: throw PayPalError.sessionCreationFailedError
                 appSwitchEnabled = session.appSwitchEligible && canAttemptPayPalAppSwitch()
 
-                val returnToAppStrategy = getReturnToAppStrategyOrNull() ?: throw PayPalSDKError(
-                    123,
-                    "TODO: implement error handling"
-                )
-
-                val launchUri = session.getLaunchUri(orderId)
-                val authChallenge = when (returnToAppStrategy) {
-                    is ReturnToAppStrategy.AppLink -> {
-                        val appLinkUri = returnToAppStrategy.appLinkUrl.toUri()
-                        // TODO: handle error
-                        val redirectHost = appLinkUri.host!!
-                        val redirectPath = appLinkUri.path!!
-                        if (hasAuthTabSupport()) {
-                            PayPalAuthChallenge.AuthTabWithRedirectHostAndPath(launchUri, redirectHost, redirectPath)
-                        } else {
-                            PayPalAuthChallenge.ChromeCustomTab(launchUri)
-                        }
-                    }
-                    is ReturnToAppStrategy.CustomUrlScheme -> {
-                        returnToAppStrategy.urlScheme
-                        if (hasAuthTabSupport()) {
-                            val returnUrlScheme = returnToAppStrategy.returnUrl
-                            PayPalAuthChallenge.AuthTabWithRedirectScheme(launchUri, returnUrlScheme)
-                        } else {
-                            PayPalAuthChallenge.ChromeCustomTab(launchUri)
-                        }
-                    }
-                }
-
                 // TODO: create pending state and add it to the session store
-                // TODO: pre-validate browser switch
 //                val cancelUrl = returnToAppUrlConfig?.let {
 //                    getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
 //                }
+                // TODO: pre-validate browser switch
+
+                val launchUri = session.getLaunchUri(orderId)
+                val authChallenge = createAuthChallenge(launchUri)
                 PayPalPrepareAuthChallengeResult.Success(authChallenge)
             } catch (e: Exception) {
                 val reason = e as? PayPalSDKError ?: PayPalError.unknownError
