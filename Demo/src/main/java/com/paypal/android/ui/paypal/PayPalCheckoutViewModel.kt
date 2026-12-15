@@ -1,5 +1,6 @@
 package com.paypal.android.ui.paypal
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -17,12 +18,15 @@ import com.paypal.android.customenvironment.CustomEnvironmentRepository
 import com.paypal.android.fraudprotection.PayPalDataCollector
 import com.paypal.android.fraudprotection.PayPalDataCollectorRequest
 import com.paypal.android.models.OrderRequest
+import com.paypal.android.paypalpayments.PayPalAuthChallenge
+import com.paypal.android.paypalpayments.PayPalAuthResult
 import com.paypal.android.paypalpayments.PayPalPresentAuthChallengeResult
 import com.paypal.android.paypalpayments.PayPalUserAction
 import com.paypal.android.paypalpayments.PayPalUserIdentity
 import com.paypal.android.paypalpayments.PayPalClient
 import com.paypal.android.paypalpayments.PayPalFinishStartResult
 import com.paypal.android.paypalpayments.PayPalCheckoutFundingSource
+import com.paypal.android.paypalpayments.PayPalPrepareAuthChallengeResult
 import com.paypal.android.uishared.enums.StoreInVaultOption
 import com.paypal.android.uishared.state.ActionState
 import com.paypal.android.usecase.CompleteOrderUseCase
@@ -57,6 +61,9 @@ class PayPalCheckoutViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(PayPalUiState())
     val uiState = _uiState.asStateFlow()
+
+    private val _authChallenge = MutableStateFlow<PayPalAuthChallenge?>(null)
+    val authChallenge = _authChallenge.asStateFlow()
 
     var intentOption: OrderIntent
         get() = _uiState.value.intentOption
@@ -148,26 +155,21 @@ class PayPalCheckoutViewModel @Inject constructor(
             PayPalCheckoutFundingSource.PAYPAL -> PaymentMethodSelected.PAYPAL
         }
 
-    fun startCheckout(activity: ComponentActivity) {
+    fun prepareCheckoutAuthChallenge() {
         val orderId = createdOrder?.id
         if (orderId == null) {
             payPalCheckoutState = ActionState.Failure(Exception("Create an order to continue."))
         } else {
-            startCheckoutWithOrderId(activity, orderId)
-        }
-    }
-
-    private fun startCheckoutWithOrderId(activity: ComponentActivity, orderId: String) {
-        payPalCheckoutState = ActionState.Loading
-
-        paypalClient.start(activity, orderId) { startResult ->
-            when (startResult) {
-                is PayPalPresentAuthChallengeResult.Success -> {
-                    // do nothing; wait for user to authenticate PayPal checkout in Chrome Custom Tab
+            payPalCheckoutState = ActionState.Loading
+            viewModelScope.launch {
+                when (val result = paypalClient.prepareAuthChallenge(orderId)) {
+                    is PayPalPrepareAuthChallengeResult.Success -> {
+                        _authChallenge.value = result.authChallenge
+                    }
+                    is PayPalPrepareAuthChallengeResult.Failure -> {
+                        payPalCheckoutState = ActionState.Failure(result.error)
+                    }
                 }
-
-                is PayPalPresentAuthChallengeResult.Failure ->
-                    payPalCheckoutState = ActionState.Failure(startResult.error)
             }
         }
     }
@@ -185,6 +187,22 @@ class PayPalCheckoutViewModel @Inject constructor(
                 completeOrderState =
                     completeOrderUseCase(orderId, intentOption, cmid).mapToActionState()
             }
+        }
+    }
+
+    fun completeAuthChallenge(authResult: PayPalAuthResult) {
+        if (authResult.resultCode == Activity.RESULT_OK) {
+            val intent = authResult.intent
+            if (intent == null) {
+                val error = Exception("UNKNOWN ERROR: intent missing")
+                payPalCheckoutState = ActionState.Failure(error)
+            } else {
+                completeAuthChallenge(intent)
+            }
+
+        } else if (authResult.resultCode == Activity.RESULT_CANCELED) {
+            val error = Exception("USER CANCELED EXPLICITLY")
+            payPalCheckoutState = ActionState.Failure(error)
         }
     }
 

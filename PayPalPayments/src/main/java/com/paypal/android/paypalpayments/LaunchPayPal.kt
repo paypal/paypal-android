@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.browser.auth.AuthTabIntent
-import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 
 
@@ -15,17 +14,24 @@ class LaunchPayPal : ActivityResultContract<PayPalAuthChallenge, PayPalAuthResul
         input: PayPalAuthChallenge
     ): Intent {
         val intent: Intent
-        if (hasAuthTabSupport(context)) {
-            val customTabsIntent = CustomTabsIntent.Builder().build()
-            intent = customTabsIntent.intent.apply {
-                data = input.launchUri
+        when (input) {
+            is PayPalAuthChallenge.AuthTabWithRedirectHostAndPath -> {
+                val authTabIntent = AuthTabIntent.Builder().build()
+                intent = authTabIntent.intent.apply { data = input.launchUri }
+                intent.putExtra(AuthTabIntent.EXTRA_HTTPS_REDIRECT_HOST, input.redirectHost)
+                intent.putExtra(AuthTabIntent.EXTRA_HTTPS_REDIRECT_PATH, input.redirectPath)
             }
-        } else {
-            val authTabIntent = AuthTabIntent.Builder().build()
-            intent = authTabIntent.intent.apply {
-                data = input.launchUri
+
+            is PayPalAuthChallenge.AuthTabWithRedirectScheme -> {
+                val authTabIntent = AuthTabIntent.Builder().build()
+                intent = authTabIntent.intent.apply { data = input.launchUri }
+                intent.putExtra(AuthTabIntent.EXTRA_REDIRECT_SCHEME, input.returnUrlScheme)
             }
-            intent.putExtra(AuthTabIntent.EXTRA_REDIRECT_SCHEME, input.returnUrlScheme)
+
+            is PayPalAuthChallenge.ChromeCustomTab -> {
+                val customTabsIntent = CustomTabsIntent.Builder().build()
+                intent = customTabsIntent.intent.apply { data = input.launchUri }
+            }
         }
         return intent
     }
@@ -33,13 +39,5 @@ class LaunchPayPal : ActivityResultContract<PayPalAuthChallenge, PayPalAuthResul
     override fun parseResult(
         resultCode: Int,
         intent: Intent?
-    ): PayPalAuthResult {
-        TODO("Not yet implemented")
-    }
-
-    // Ref: https://github.com/GoogleChrome/android-browser-helper/blob/98a2586d9e6a89a609eca065b7e93d0236b3f8e7/demos/custom-tabs-auth-tab/src/main/java/com/google/androidbrowserhelper/demos/customtabsauthtab/AuthManager.java#L70
-    private fun hasAuthTabSupport(context: Context): Boolean =
-        CustomTabsClient.getPackageName(context, null)?.let { packageName ->
-            CustomTabsClient.isAuthTabSupported(context, packageName)
-        } ?: false
+    ) = PayPalAuthResult(resultCode, intent)
 }
