@@ -222,39 +222,6 @@ class PayPalClient internal constructor(
         }
     }
 
-    private fun createAuthChallenge(
-        launchUri: Uri,
-        returnToAppStrategy: ReturnToAppStrategy,
-    ): PayPalAuthChallenge {
-        val authTabSupported = deviceInspector.isAuthTabSupported
-        return when (returnToAppStrategy) {
-            is ReturnToAppStrategy.AppLink -> {
-                val appLinkUri = returnToAppStrategy.appLinkUrl.toUri()
-                val redirectHost = appLinkUri.host
-                if (authTabSupported && !redirectHost.isNullOrEmpty()) {
-                    PayPalAuthChallenge.AuthTabWithRedirectHostAndPath(
-                        launchUri,
-                        redirectHost,
-                        appLinkUri.path.orEmpty()
-                    )
-                } else {
-                    PayPalAuthChallenge.ChromeCustomTab(launchUri)
-                }
-            }
-
-            is ReturnToAppStrategy.CustomUrlScheme -> {
-                if (authTabSupported) {
-                    PayPalAuthChallenge.AuthTabWithRedirectScheme(
-                        launchUri,
-                        returnToAppStrategy.urlScheme
-                    )
-                } else {
-                    PayPalAuthChallenge.ChromeCustomTab(launchUri)
-                }
-            }
-        }
-    }
-
     /**
      * Prepares the auth challenge for [orderId] using the session pre-warmed by [createPayPalSession],
      * so the caller can present it with [LaunchPayPal]. Return the result of the challenge with
@@ -295,7 +262,7 @@ class PayPalClient internal constructor(
                     cancelUrl = resolved.effectiveUrlConfig.cancelAppUrl,
                 )
                 PayPalPrepareAuthChallengeResult.Success(
-                    createAuthChallenge(launchUri, returnToAppStrategy)
+                    PayPalAuthChallenge(launchUri, returnToAppStrategy)
                 )
             } catch (e: Exception) {
                 val reason = e as? PayPalSDKError ?: PayPalError.unknownError

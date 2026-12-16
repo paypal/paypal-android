@@ -2,12 +2,12 @@
 package com.paypal.android.paypalpayments.compose
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -24,14 +24,14 @@ import com.paypal.android.paypalpayments.PayPalAuthResult
 
 /** Presents a [PayPalAuthChallenge]. Create one with [rememberPayPalAuthLauncher]. */
 class PayPalAuthLauncher internal constructor(
-    private val launchForResult: (PayPalAuthChallenge) -> Unit,
-    private val launchWithoutResult: (PayPalAuthChallenge) -> Unit,
+    private val context: Context,
+    private val resultLauncher: ActivityResultLauncher<PayPalAuthChallenge>,
 ) {
     fun launch(challenge: PayPalAuthChallenge) {
-        when (challenge) {
-            is PayPalAuthChallenge.ChromeCustomTab -> launchWithoutResult(challenge)
-            is PayPalAuthChallenge.AuthTabWithRedirectScheme,
-            is PayPalAuthChallenge.AuthTabWithRedirectHostAndPath -> launchForResult(challenge)
+        if (challenge.usesAuthTab(context)) {
+            resultLauncher.launch(challenge)
+        } else {
+            context.startActivity(LaunchPayPal().createIntent(context, challenge))
         }
     }
 }
@@ -40,8 +40,7 @@ class PayPalAuthLauncher internal constructor(
  * Creates a [PayPalAuthLauncher] and reports every way the buyer can return to [onResult]; pass
  * each result to `PayPalClient.finishStart(PayPalAuthResult)`, which decides success, cancel or
  * failure:
- * - **Auth Tab:** its activity result, with `RESULT_CANCELED` when the buyer closes the tab. The
- *   cancel is delivered one main-looper turn late so a return link that arrives with it wins.
+ * - **Auth Tab:** its activity result, with `RESULT_CANCELED` when the buyer closes the tab.
  * - **Custom Tab fallback or PayPal app switch:** the return link, delivered as `RESULT_OK` from
  *   `onNewIntent` or the host activity's launch intent. Custom Tabs are launched without an
  *   activity result, which would only ever report a misleading `RESULT_CANCELED`.
@@ -56,22 +55,13 @@ fun rememberPayPalAuthLauncher(
     val context = LocalContext.current
     val currentOnResult by rememberUpdatedState(onResult)
 
-    val resultLauncher = rememberLauncherForActivityResult(LaunchPayPal()) { result ->
-        if (result.resultCode == Activity.RESULT_CANCELED) {
-            Handler(Looper.getMainLooper()).post { currentOnResult(result) }
-        } else {
-            currentOnResult(result)
-        }
-    }
+    val resultLauncher = rememberLauncherForActivityResult(LaunchPayPal()) { currentOnResult(it) }
     HandleReturnLinkEffect { intent ->
         currentOnResult(PayPalAuthResult(Activity.RESULT_OK, intent))
     }
 
     return remember(resultLauncher, context) {
-        PayPalAuthLauncher(
-            launchForResult = { resultLauncher.launch(it) },
-            launchWithoutResult = { context.startActivity(LaunchPayPal().createIntent(context, it)) },
-        )
+        PayPalAuthLauncher(context, resultLauncher)
     }
 }
 

@@ -2,8 +2,6 @@ package com.paypal.android.corepayments.browserswitch
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.RestrictTo
 import androidx.core.net.toUri
 import com.paypal.android.corepayments.ReturnToAppStrategy
@@ -12,13 +10,11 @@ import com.paypal.android.corepayments.common.DeviceInspector
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 class BrowserSwitchClient(
     private val chromeCustomTabsClient: ChromeCustomTabsClient,
-    private val authTabClient: AuthTabClient,
     private val deviceInspector: DeviceInspector
 ) {
 
     constructor(context: Context) : this(
         ChromeCustomTabsClient(),
-        AuthTabClient(),
         DeviceInspector(context)
     )
 
@@ -83,23 +79,6 @@ class BrowserSwitchClient(
                     "This app is not correctly configured to handle deep links from the return url scheme provided."
                 )
             )
-        }
-    }
-
-    fun start(
-        activityResultLauncher: ActivityResultLauncher<Intent>,
-        options: BrowserSwitchOptions,
-        context: Context
-    ): BrowserSwitchStartResult {
-        val validationResult = validate(context, options)
-        return when {
-            validationResult != null -> validationResult
-            deviceInspector.isAuthTabSupported -> authTabClient.launchAuthTab(
-                launchUri = options.targetUri,
-                activityResultLauncher = activityResultLauncher,
-                returnToAppStrategy = options.returnToAppStrategy,
-            )
-            else -> launchCustomTab(context, options)
         }
     }
 }
