@@ -18,6 +18,7 @@ internal enum class PayPalEvent(val value: String) {
     AUTH_CHALLENGE_PRESENTATION_STARTED("paypal-payments:checkout:auth-challenge-presentation:started"),
     AUTH_CHALLENGE_PRESENTATION_SUCCEEDED("paypal-payments:checkout:auth-challenge-presentation:succeeded"),
     AUTH_CHALLENGE_PRESENTATION_FAILED("paypal-payments:checkout:auth-challenge-presentation:failed"),
+    AUTH_CHALLENGE_DISMISSED("paypal-payments:checkout:auth-challenge:dismissed"),
 
     HANDLE_RETURN_STARTED("paypal-payments:checkout:handle-return:started"),
     HANDLE_RETURN_SUCCEEDED("paypal-payments:checkout:handle-return:succeeded"),

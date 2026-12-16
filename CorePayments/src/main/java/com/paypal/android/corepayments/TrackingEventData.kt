@@ -110,5 +110,7 @@ internal data class TrackingEventParams(
     @SerialName("fallback_scheme_url")
     val fallbackSchemeUrl: String? = null,
     @SerialName("link_type")
-    val linkType: String? = null
+    val linkType: String? = null,
+    @SerialName("auth_tab_supported")
+    val authTabSupported: String? = null
 )

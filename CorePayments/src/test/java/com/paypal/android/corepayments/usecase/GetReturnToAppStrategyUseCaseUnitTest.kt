@@ -170,6 +170,13 @@ class GetReturnToAppStrategyUseCaseUnitTest {
     }
 
     @Test
+    fun `Failure when fallback scheme is blank and the app link return url has no host`() {
+        val result = sut("not a url", fallbackSchemeUrl = "", checkoutUri = checkoutUri)
+
+        assertTrue(result is GetReturnToAppStrategyResult.Failure)
+    }
+
+    @Test
     fun `Failure when both appLinkReturnUrl and fallbackSchemeUrl are blank`() {
         val result = sut(appLinkReturnUrl = "", fallbackSchemeUrl = "", checkoutUri = checkoutUri)
 

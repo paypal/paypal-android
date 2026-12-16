@@ -41,16 +41,34 @@ internal class PayPalLauncher(
         returnToAppStrategy: ReturnToAppStrategy,
         cancelUrl: String?,
     ): PayPalPresentAuthChallengeResult {
-        val metadata = getMetadata(token, tokenType, cancelUrl)
-        val options = BrowserSwitchOptions(
-            targetUri = uri,
-            requestCode = getRequestCode(tokenType),
-            returnUrlScheme = (returnToAppStrategy as? ReturnToAppStrategy.CustomUrlScheme)?.urlScheme,
-            appLinkUrl = (returnToAppStrategy as? ReturnToAppStrategy.AppLink)?.appLinkUrl,
-            metadata = metadata
-        )
+        val options = getBrowserSwitchOptions(uri, token, tokenType, returnToAppStrategy, cancelUrl)
         return launchBrowserSwitch(context, options)
     }
+
+    /** Returns the serialized auth state for an auth challenge launched outside of [launchWithUrl]. */
+    fun createAuthState(
+        uri: Uri,
+        token: String,
+        tokenType: TokenType,
+        returnToAppStrategy: ReturnToAppStrategy,
+        cancelUrl: String?,
+    ): String {
+        val options = getBrowserSwitchOptions(uri, token, tokenType, returnToAppStrategy, cancelUrl)
+        return BrowserSwitchPendingState(options).toBase64EncodedJSON()
+    }
+
+    private fun getBrowserSwitchOptions(
+        uri: Uri,
+        token: String,
+        tokenType: TokenType,
+        returnToAppStrategy: ReturnToAppStrategy,
+        cancelUrl: String?,
+    ) = BrowserSwitchOptions(
+        targetUri = uri,
+        requestCode = getRequestCode(tokenType),
+        returnToAppStrategy = returnToAppStrategy,
+        metadata = getMetadata(token, tokenType, cancelUrl)
+    )
 
     private fun getRequestCode(tokenType: TokenType): Int {
         return when (tokenType) {

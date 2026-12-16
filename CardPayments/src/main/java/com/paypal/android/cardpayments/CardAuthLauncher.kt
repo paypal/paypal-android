@@ -6,6 +6,7 @@ import android.content.Intent
 import com.paypal.android.corepayments.BrowserSwitchRequestCodes
 import com.paypal.android.corepayments.CaptureDeepLinkResult
 import com.paypal.android.corepayments.DeepLink
+import com.paypal.android.corepayments.ReturnToAppStrategy
 import com.paypal.android.corepayments.browserswitch.BrowserSwitchClient
 import com.paypal.android.corepayments.browserswitch.BrowserSwitchOptions
 import com.paypal.android.corepayments.browserswitch.BrowserSwitchPendingState
@@ -45,12 +46,17 @@ internal class CardAuthLauncher(private val browserSwitchClient: BrowserSwitchCl
             is CardAuthChallenge.Vault -> BrowserSwitchRequestCodes.CARD_VAULT
         }
 
+        val returnToAppStrategy = authChallenge.appLinkUrl?.let { ReturnToAppStrategy.AppLink(it) }
+            ?: authChallenge.returnUrlScheme?.let { ReturnToAppStrategy.CustomUrlScheme(it) }
+            ?: return CardPresentAuthChallengeResult.Failure(
+                CardError.browserSwitchError(Exception("The return url must be an app link or a custom url scheme."))
+            )
+
         // launch the 3DS flow
         val browserSwitchOptions = BrowserSwitchOptions(
             targetUri = authChallenge.url,
             requestCode = requestCode,
-            returnUrlScheme = authChallenge.returnUrlScheme,
-            appLinkUrl = authChallenge.appLinkUrl,
+            returnToAppStrategy = returnToAppStrategy,
             metadata = metadata
         )
 

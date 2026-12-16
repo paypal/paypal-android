@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
-import androidx.browser.customtabs.CustomTabsClient
 import androidx.core.net.toUri
 import com.paypal.android.corepayments.CoreConfig
 import com.paypal.android.corepayments.HttpRoundTripTiming
@@ -19,7 +18,6 @@ import com.paypal.android.corepayments.model.APIResult
 import com.paypal.android.corepayments.model.CreateShopperSessionWithAppSwitchEligibilityParams
 import com.paypal.android.corepayments.model.CreateShopperSessionWithAppSwitchEligibilityResponse
 import com.paypal.android.corepayments.model.TokenType
-import com.paypal.android.corepayments.returnUrl
 import com.paypal.android.corepayments.usecase.GetReturnToAppStrategyResult
 import com.paypal.android.corepayments.usecase.GetReturnToAppStrategyUseCase
 import com.paypal.android.paypalpayments.analytics.AnalyticsEventParams
@@ -39,7 +37,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-
 /**
  * Use this client to approve an order using PayPal web checkout.
  */
@@ -56,7 +53,6 @@ class PayPalClient internal constructor(
     private val createShopperSessionAPI: CreateShopperSessionWithAppSwitchEligibilityAPI,
     private val getReturnToAppStrategyUseCase: GetReturnToAppStrategyUseCase,
     private val getEffectiveReturnUrlConfigUseCase: GetEffectiveReturnUrlConfigUseCase,
-    private val applicationContext: Context,
     private val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob()),
 ) {
 
@@ -69,6 +65,16 @@ class PayPalClient internal constructor(
         null
     private var returnToAppUrlConfig: ReturnToAppUrlConfig? = null
     private var sessionTokenType: TokenType? = null
+
+    // Resolved once per createPayPalSession so the URLs sent to the server and the launch agree.
+    @Volatile
+    private var resolvedReturnToApp: ResolvedReturnToApp? = null
+
+    private data class ResolvedReturnToApp(
+        val sourceUrlConfig: ReturnToAppUrlConfig,
+        val strategy: ReturnToAppStrategy,
+        val effectiveUrlConfig: ReturnToAppUrlConfig,
+    )
 
     constructor(
         context: Context,
@@ -85,7 +91,6 @@ class PayPalClient internal constructor(
         ),
         getReturnToAppStrategyUseCase = GetReturnToAppStrategyUseCase(context.applicationContext),
         getEffectiveReturnUrlConfigUseCase = GetEffectiveReturnUrlConfigUseCase(),
-        applicationContext = context.applicationContext
     )
 
     // region Public API & Core Flow
@@ -125,6 +130,7 @@ class PayPalClient internal constructor(
         initAnalyticsEventParams()
         sessionTokenType = tokenType
         returnToAppUrlConfig = urlConfig
+        resolvedReturnToApp = null
 
         // Neither returnAppUrl nor fallbackSchemeUrl is usable — fail fast instead of starting a
         // shopper-session fetch; start()/vault() re-check this to report the error.
@@ -216,38 +222,32 @@ class PayPalClient internal constructor(
         }
     }
 
-    // Ref: https://github.com/GoogleChrome/android-browser-helper/blob/98a2586d9e6a89a609eca065b7e93d0236b3f8e7/demos/custom-tabs-auth-tab/src/main/java/com/google/androidbrowserhelper/demos/customtabsauthtab/AuthManager.java#L70
-    private fun hasAuthTabSupport(): Boolean =
-        CustomTabsClient.getPackageName(applicationContext, null)?.let { packageName ->
-            CustomTabsClient.isAuthTabSupported(applicationContext, packageName)
-        } ?: false
-
-    private fun createAuthChallenge(launchUri: Uri): PayPalAuthChallenge {
-        val returnToAppStrategy = getReturnToAppStrategyOrNull() ?: throw PayPalSDKError(
-            123,
-            "TODO: implement error handling"
-        )
+    private fun createAuthChallenge(
+        launchUri: Uri,
+        returnToAppStrategy: ReturnToAppStrategy,
+    ): PayPalAuthChallenge {
+        val authTabSupported = deviceInspector.isAuthTabSupported
         return when (returnToAppStrategy) {
             is ReturnToAppStrategy.AppLink -> {
                 val appLinkUri = returnToAppStrategy.appLinkUrl.toUri()
-                // TODO: handle error
-                val redirectHost = appLinkUri.host!!
-                val redirectPath = appLinkUri.path!!
-                if (hasAuthTabSupport()) {
+                val redirectHost = appLinkUri.host
+                if (authTabSupported && !redirectHost.isNullOrEmpty()) {
                     PayPalAuthChallenge.AuthTabWithRedirectHostAndPath(
                         launchUri,
                         redirectHost,
-                        redirectPath
+                        appLinkUri.path.orEmpty()
                     )
                 } else {
                     PayPalAuthChallenge.ChromeCustomTab(launchUri)
                 }
             }
+
             is ReturnToAppStrategy.CustomUrlScheme -> {
-                returnToAppStrategy.urlScheme
-                if (hasAuthTabSupport()) {
-                    val returnUrlScheme = returnToAppStrategy.returnUrl
-                    PayPalAuthChallenge.AuthTabWithRedirectScheme(launchUri, returnUrlScheme)
+                if (authTabSupported) {
+                    PayPalAuthChallenge.AuthTabWithRedirectScheme(
+                        launchUri,
+                        returnToAppStrategy.urlScheme
+                    )
                 } else {
                     PayPalAuthChallenge.ChromeCustomTab(launchUri)
                 }
@@ -255,25 +255,48 @@ class PayPalClient internal constructor(
         }
     }
 
+    /**
+     * Prepares the auth challenge for [orderId] using the session pre-warmed by [createPayPalSession],
+     * so the caller can present it with [LaunchPayPal]. Return the result of the challenge with
+     * [finishStart].
+     */
+    @Suppress("TooGenericExceptionCaught")
     suspend fun prepareAuthChallenge(orderId: String): PayPalPrepareAuthChallengeResult {
         val deferred = shopperSessionDeferred
         shopperSessionDeferred = null
+        if (deferred == null) {
+            initAnalyticsEventParams()
+        }
+        analyticsEventParams = analyticsEventParams.copy(
+            orderIdOrSetupTokenId = orderId,
+            isVault = false,
+        )
         return if (deferred == null) {
             PayPalPrepareAuthChallengeResult.Failure(PayPalError.sessionNotCreatedError)
         } else {
             try {
                 val session = deferred.await() ?: throw PayPalError.sessionCreationFailedError
+                val resolved = returnToAppUrlConfig?.let { resolveReturnToApp(it) }
+                    ?: throw PayPalError.returnToAppUrlConfigMissingError
+                val returnToAppStrategy = resolved.strategy
                 appSwitchEnabled = session.appSwitchEligible && canAttemptPayPalAppSwitch()
-
-                // TODO: create pending state and add it to the session store
-//                val cancelUrl = returnToAppUrlConfig?.let {
-//                    getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
-//                }
-                // TODO: pre-validate browser switch
-
                 val launchUri = session.getLaunchUri(orderId)
-                val authChallenge = createAuthChallenge(launchUri)
-                PayPalPrepareAuthChallengeResult.Success(authChallenge)
+                analyticsEventParams = analyticsEventParams.copy(
+                    appSwitchEnabled = appSwitchEnabled,
+                    linkType = returnToAppStrategy.linkType,
+                    authTabSupported = deviceInspector.isAuthTabSupported,
+                    url = launchUri.toString(),
+                )
+                sessionStore.authState = payPalLauncher.createAuthState(
+                    uri = launchUri,
+                    token = orderId,
+                    tokenType = TokenType.ORDER_ID,
+                    returnToAppStrategy = returnToAppStrategy,
+                    cancelUrl = resolved.effectiveUrlConfig.cancelAppUrl,
+                )
+                PayPalPrepareAuthChallengeResult.Success(
+                    createAuthChallenge(launchUri, returnToAppStrategy)
+                )
             } catch (e: Exception) {
                 val reason = e as? PayPalSDKError ?: PayPalError.unknownError
                 PayPalPrepareAuthChallengeResult.Failure(reason)
@@ -374,6 +397,55 @@ class PayPalClient internal constructor(
         }
 
     /**
+     * Completes checkout from the result of [LaunchPayPal]'s auth challenge, or from a return link
+     * wrapped as `RESULT_OK`. This decides whether the checkout succeeded, was canceled or failed:
+     * - `RESULT_OK` with a return link: parsed like [finishStart] with an intent.
+     * - `RESULT_OK` with a link unrelated to this checkout: [PayPalFinishStartResult.NoResult], and
+     *   the checkout stays in progress.
+     * - `RESULT_OK` without an intent: a failure.
+     * - `RESULT_CANCELED`: the buyer dismissed the auth challenge, reported as canceled.
+     * - any other code: a failure.
+     *
+     * @return the result, or `null` if there is no checkout session in progress.
+     */
+    fun finishStart(authResult: PayPalAuthResult): PayPalFinishStartResult? =
+        sessionStore.authState?.let {
+            when (authResult.resultCode) {
+                Activity.RESULT_OK -> {
+                    authResult.intent?.let { finishStart(it) }
+                        ?: failAuthChallenge("Auth Tab returned without a return URL.")
+                }
+
+                Activity.RESULT_CANCELED -> dismissAuthChallenge()
+                else -> failAuthChallenge(
+                    "Auth Tab closed with an unexpected result (result code ${authResult.resultCode})."
+                )
+            }
+        }
+
+    private fun dismissAuthChallenge(): PayPalFinishStartResult {
+        val result = PayPalFinishStartResult.Canceled(analyticsEventParams.orderIdOrSetupTokenId)
+        // the buyer closed the auth challenge, so nothing was returned to the app: log the dismissal
+        // instead of handle-return to tell it apart from a cancel on the PayPal page
+        analytics.notify(PayPalEvent.AUTH_CHALLENGE_DISMISSED, params = analyticsEventParams)
+        analytics.notify(PayPalEvent.CANCELED, params = analyticsEventParams)
+        sessionStore.clear()
+        return result
+    }
+
+    private fun failAuthChallenge(description: String): PayPalFinishStartResult {
+        val error = PayPalError.authTabError(description)
+        val result = PayPalFinishStartResult.Failure(error, analyticsEventParams.orderIdOrSetupTokenId)
+        analytics.notify(
+            event = PayPalEvent.FAILED,
+            params = analyticsEventParams,
+            errorDescription = error.errorDescription
+        )
+        sessionStore.clear()
+        return result
+    }
+
+    /**
      * After a merchant app has re-entered the foreground following an auth challenge
      * (@see [PayPalClient.vault]), call this method to see if a user has
      * successfully authorized a PayPal account for vaulting.
@@ -437,12 +509,14 @@ class PayPalClient internal constructor(
         val isVault = tokenType == TokenType.VAULT_ID
 
         // Shouldn't return null in practice: start()/vault() already validate urlConfig before here.
-        val returnToAppStrategy = getReturnToAppStrategyOrNull()
+        val resolved = returnToAppUrlConfig?.let { resolveReturnToApp(it) }
             ?: return handleReturnToAppStrategyFailure(startTime = startTime, isVault = isVault)
+        val returnToAppStrategy = resolved.strategy
         appSwitchEnabled = shopperSession.appSwitchEligible && canAttemptPayPalAppSwitch()
         analyticsEventParams = analyticsEventParams.copy(
             appSwitchEnabled = appSwitchEnabled,
             linkType = returnToAppStrategy.linkType,
+            authTabSupported = deviceInspector.isAuthTabSupported,
         )
         val launchUri = shopperSession.getLaunchUri(token)
         analyticsEventParams = analyticsEventParams.copy(url = launchUri.toString())
@@ -462,9 +536,7 @@ class PayPalClient internal constructor(
             token = token,
             tokenType = tokenType,
             returnToAppStrategy = returnToAppStrategy,
-            cancelUrl = returnToAppUrlConfig?.let {
-                getEffectiveReturnUrlConfigUseCase(it, returnToAppStrategy.linkType).cancelAppUrl
-            },
+            cancelUrl = resolved.effectiveUrlConfig.cancelAppUrl,
         )
         logPresentAuthChallengeResult(result, isVault, startTime, endTime)
         return result
@@ -492,11 +564,9 @@ class PayPalClient internal constructor(
     ): CreateShopperSessionWithAppSwitchEligibilityResponse? {
         val isVaultRequest = tokenType != TokenType.ORDER_ID
 
-        val returnToAppStrategy = resolveShopperSessionReturnToAppStrategy(urlConfig) ?: return null
-        val effectiveUrlConfig = getEffectiveReturnUrlConfigUseCase(
-            urlConfig = urlConfig,
-            linkType = returnToAppStrategy.linkType
-        )
+        val resolved = resolveReturnToApp(urlConfig, ::notifyCreateSessionFailed) ?: return null
+        val returnToAppStrategy = resolved.strategy
+        val effectiveUrlConfig = resolved.effectiveUrlConfig
 
         analyticsEventParams = analyticsEventParams.copy(
             isCachedSession = userIdentity?.existingPayPalSessionId != null,
@@ -657,49 +727,47 @@ class PayPalClient internal constructor(
         return failureResult
     }
 
-    /**
-     * Resolves the [ReturnToAppStrategy] to use for the shopper session request, or `null` when
-     * [GetReturnToAppStrategyUseCase] returns a [GetReturnToAppStrategyResult.Failure] — this
-     * shouldn't happen in practice, since [createPayPalSession] already validates [urlConfig]
-     * before starting this fetch. Reports [CreatePayPalSessionEvent.FAILED] on failure.
-     */
-    private fun resolveShopperSessionReturnToAppStrategy(
-        urlConfig: ReturnToAppUrlConfig,
-    ): ReturnToAppStrategy? {
-        return when (
-            val result = getReturnToAppStrategyUseCase(
-                appLinkReturnUrl = urlConfig.returnAppUrl,
-                fallbackSchemeUrl = urlConfig.fallbackSchemeUrl,
-            )
-        ) {
-            is GetReturnToAppStrategyResult.Success -> result.returnToAppStrategy
-            is GetReturnToAppStrategyResult.Failure -> {
-                analytics.notify(
-                    CreatePayPalSessionEvent.FAILED,
-                    params = analyticsEventParams,
-                    errorDescription = result.error,
-                )
-                null
-            }
-        }
+    private fun notifyCreateSessionFailed(error: String) {
+        analytics.notify(
+            CreatePayPalSessionEvent.FAILED,
+            params = analyticsEventParams,
+            errorDescription = error,
+        )
     }
 
     /**
-     * Resolves the [ReturnToAppStrategy] to use for launching checkout/vault, or `null` when it
-     * can't be resolved — either because [returnToAppUrlConfig] hasn't been set, or because
-     * [GetReturnToAppStrategyUseCase] itself returned a [GetReturnToAppStrategyResult.Failure].
-     * Callers should treat a `null` result as a failure via [handleReturnToAppStrategyFailure].
+     * Resolves, once per session, the [ReturnToAppStrategy] and the URLs derived from it. The
+     * session request and the later launch both read this, so the URLs sent to the server always
+     * match what the Auth Tab / Custom Tab waits for. Returns `null` when
+     * [GetReturnToAppStrategyUseCase] fails, after reporting the error to [onFailure].
      */
-    private fun getReturnToAppStrategyOrNull(): ReturnToAppStrategy? {
-        val urlConfig = returnToAppUrlConfig ?: return null
+    private fun resolveReturnToApp(
+        urlConfig: ReturnToAppUrlConfig,
+        onFailure: (String) -> Unit = {},
+    ): ResolvedReturnToApp? {
+        resolvedReturnToApp?.takeIf { it.sourceUrlConfig == urlConfig }?.let { return it }
         return when (
             val result = getReturnToAppStrategyUseCase(
                 appLinkReturnUrl = urlConfig.returnAppUrl,
                 fallbackSchemeUrl = urlConfig.fallbackSchemeUrl,
             )
         ) {
-            is GetReturnToAppStrategyResult.Success -> result.returnToAppStrategy
-            is GetReturnToAppStrategyResult.Failure -> null
+            is GetReturnToAppStrategyResult.Success -> ResolvedReturnToApp(
+                sourceUrlConfig = urlConfig,
+                strategy = result.returnToAppStrategy,
+                effectiveUrlConfig = getEffectiveReturnUrlConfigUseCase(
+                    urlConfig,
+                    result.returnToAppStrategy.linkType
+                ),
+            ).also {
+                // A fetch from a superseded createPayPalSession must not overwrite the current session's result.
+                if (urlConfig == returnToAppUrlConfig) resolvedReturnToApp = it
+            }
+
+            is GetReturnToAppStrategyResult.Failure -> {
+                onFailure(result.error)
+                null
+            }
         }
     }
 

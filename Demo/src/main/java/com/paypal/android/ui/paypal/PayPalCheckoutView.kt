@@ -1,6 +1,5 @@
 package com.paypal.android.ui.paypal
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import com.paypal.android.uishared.state.ActionState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -21,8 +21,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.paypal.android.R
-import com.paypal.android.paypalpayments.LaunchPayPal
-import com.paypal.android.paypalpayments.PayPalAuthResult
 import com.paypal.android.uishared.components.ActionButtonColumn
 import com.paypal.android.uishared.components.AmountForm
 import com.paypal.android.uishared.components.CreateOrderForm
@@ -32,7 +30,6 @@ import com.paypal.android.uishared.components.OrderView
 import com.paypal.android.uishared.components.PayPalUserIdentityForm
 import com.paypal.android.uishared.components.StepHeader
 import com.paypal.android.uishared.components.StoreInVaultOptionForm
-import com.paypal.android.uishared.state.ActionState
 import com.paypal.android.uishared.state.CompletedActionState
 import com.paypal.android.utils.OnLifecycleOwnerResumeEffect
 import com.paypal.android.utils.OnNewIntentEffect
@@ -40,22 +37,9 @@ import com.paypal.android.utils.UIConstants
 import com.paypal.android.utils.getActivityOrNull
 
 @Composable
-fun rememberPayPalAuthLauncher(
-    onResult: (PayPalAuthResult) -> Unit,
-) = rememberLauncherForActivityResult(LaunchPayPal(), onResult)
-
-@Composable
 fun PayPalCheckoutView(
     viewModel: PayPalCheckoutViewModel = hiltViewModel()
 ) {
-    val authChallenge by viewModel.authChallenge.collectAsStateWithLifecycle()
-    val payPalAuthLauncher = rememberPayPalAuthLauncher { authResult ->
-        viewModel.completeAuthChallenge(authResult)
-    }
-    LaunchedEffect(authChallenge) {
-        authChallenge?.let { payPalAuthLauncher.launch(it) }
-    }
-
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
     LaunchedEffect(scrollState.maxValue) {
@@ -150,7 +134,7 @@ private fun Step1_CreateOrder(uiState: PayPalUiState, viewModel: PayPalCheckoutV
 }
 
 @Composable
-private fun Step2_StartPayPalCheckout(uiState: PayPalUiState,  viewModel: PayPalCheckoutViewModel) {
+private fun Step2_StartPayPalCheckout(uiState: PayPalUiState, viewModel: PayPalCheckoutViewModel) {
     val context = LocalContext.current
     Column(
         verticalArrangement = UIConstants.spacingMedium,
@@ -160,7 +144,7 @@ private fun Step2_StartPayPalCheckout(uiState: PayPalUiState,  viewModel: PayPal
             defaultTitle = "START CHECKOUT",
             successTitle = "CHECKOUT COMPLETE",
             state = uiState.payPalCheckoutState,
-            onClick = { viewModel.prepareCheckoutAuthChallenge()},
+            onClick = { context.getActivityOrNull()?.let { viewModel.startCheckout(it) } },
             modifier = Modifier.fillMaxWidth()
         ) { state ->
             when (state) {

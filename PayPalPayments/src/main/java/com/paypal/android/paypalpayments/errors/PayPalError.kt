@@ -46,4 +46,10 @@ internal object PayPalError {
         errorDescription = "ReturnToAppUrlConfig must set returnAppUrl or fallbackSchemeUrl. " +
             "At least one is required to return to the merchant app after checkout."
     )
+
+    // 7. The Auth Tab closed without a usable result
+    fun authTabError(description: String) = PayPalSDKError(
+        code = PayPalErrorCode.AUTH_TAB_VERIFICATION_ERROR.ordinal,
+        errorDescription = description
+    )
 }

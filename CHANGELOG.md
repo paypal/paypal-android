@@ -3,7 +3,10 @@
 ## unreleased
 
 * PayPalPayments
+  * Add `PayPalClient.prepareAuthChallenge(orderId)` and `PayPalClient.finishStart(authResult: PayPalAuthResult)` to present PayPal checkout in an Auth Tab (Chrome Custom Tab fallback) and complete it with a single success, cancel or failure result
   * Fixed cancel detection for PayPal checkout and vault when the merchant's cancel URL path does not contain the word "cancel"; the SDK now matches the redirect against the configured cancel URL
+* PayPalPaymentsCompose
+  * New module with `rememberPayPalAuthLauncher` to present a `PayPalAuthChallenge` from Jetpack Compose and report the buyer's return
 
 ## 3.2.0 (2026-11-03)
 

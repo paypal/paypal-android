@@ -76,6 +76,7 @@ dependencies {
     dokka project(":FraudProtection")
     dokka project(":PaymentButtons")
     dokka project(":PayPalPayments")
+    dokka project(":PayPalPaymentsCompose")
     dokkaPlugin libs.dokka.android
 }
 
@@ -94,6 +95,7 @@ detekt {
             "CorePayments/src",
             "CardPayments/src",
             "PayPalPayments/src",
+            "PayPalPaymentsCompose/src",
             "FraudProtection/src",
             "Demo/src"
     )

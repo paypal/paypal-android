@@ -69,7 +69,8 @@ internal class TrackingEventsAPI constructor(
             returnAppUrl = event.returnAppUrl,
             cancelAppUrl = event.cancelAppUrl,
             fallbackSchemeUrl = event.fallbackSchemeUrl,
-            linkType = event.linkType
+            linkType = event.linkType,
+            authTabSupported = event.authTabSupported
         )
 
         val events = TrackingEvents(eventParams = eventParams)

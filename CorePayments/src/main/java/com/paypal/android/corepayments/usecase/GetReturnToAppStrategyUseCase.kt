@@ -20,7 +20,8 @@ import com.paypal.android.corepayments.common.DeviceInspector
  * [ReturnToAppStrategy.CustomUrlScheme], signalling that the custom URL scheme fallback should be used.
  *
  * Returns [GetReturnToAppStrategyResult.Failure] when both [appLinkReturnUrl] and [fallbackSchemeUrl]
- * are blank, since there would be no way to return to the merchant app at all.
+ * are blank, since there would be no way to return to the merchant app at all, or when
+ * [fallbackSchemeUrl] is blank and [appLinkReturnUrl] has no host, since it could never be returned to.
  *
  * @suppress
  */
@@ -50,19 +51,24 @@ class GetReturnToAppStrategyUseCase(
      *   App-Links-compatible. Defaults to PayPal's checkout URL.
      *
      * @return [GetReturnToAppStrategyResult.Failure] when both [appLinkReturnUrl] and
-     *   [fallbackSchemeUrl] are blank, since there would be no usable return route back to the
-     *   merchant app.
+     *   [fallbackSchemeUrl] are blank, or when [fallbackSchemeUrl] is blank and [appLinkReturnUrl]
+     *   has no host, since there would be no usable return route back to the merchant app.
      */
     operator fun invoke(
         appLinkReturnUrl: String,
         fallbackSchemeUrl: String,
         checkoutUri: Uri = DEFAULT_BROWSER_PROBE_URI,
     ): GetReturnToAppStrategyResult {
-        if (appLinkReturnUrl.isBlank() && fallbackSchemeUrl.isBlank()) {
-            return GetReturnToAppStrategyResult.Failure(
+        val validationError = when {
+            appLinkReturnUrl.isBlank() && fallbackSchemeUrl.isBlank() ->
                 "Either appLinkReturnUrl or fallbackSchemeUrl must be provided to return to the merchant app."
-            )
+
+            fallbackSchemeUrl.isBlank() && appLinkReturnUrl.toUri().host == null ->
+                "appLinkReturnUrl must be a valid App Link URL with a host when fallbackSchemeUrl is not provided."
+
+            else -> null
         }
+        if (validationError != null) return GetReturnToAppStrategyResult.Failure(validationError)
 
         val returnToAppStrategy = if (fallbackSchemeUrl.isBlank()) {
             // Without a custom URL scheme there is nothing to deep-link to, so App Link is the only

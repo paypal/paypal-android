@@ -49,8 +49,10 @@ fun captureDeepLink(
         return CaptureDeepLinkResult.Ignore("Intent data is null.")
     }
 
-    val isMatchingDeepLink =
-        isCustomSchemeMatch(deepLinkUri, options) || isAppLinkMatch(deepLinkUri, options)
+    val isMatchingDeepLink = when (val strategy = options.returnToAppStrategy) {
+        is ReturnToAppStrategy.CustomUrlScheme -> isCustomSchemeMatch(deepLinkUri, strategy)
+        is ReturnToAppStrategy.AppLink -> isAppLinkMatch(deepLinkUri, strategy)
+    }
     return if (isMatchingDeepLink) {
         val deepLink = DeepLink(deepLinkUri, pendingState.originalOptions)
         CaptureDeepLinkResult.Success(deepLink)
@@ -60,15 +62,12 @@ fun captureDeepLink(
     }
 }
 
-private fun isCustomSchemeMatch(uri: Uri, options: BrowserSwitchOptions) =
-    uri.scheme.orEmpty().equals(options.returnUrlScheme, ignoreCase = true)
+private fun isCustomSchemeMatch(uri: Uri, strategy: ReturnToAppStrategy.CustomUrlScheme) =
+    uri.scheme.orEmpty().equals(strategy.urlScheme, ignoreCase = true)
 
-private fun isAppLinkMatch(uri: Uri, options: BrowserSwitchOptions): Boolean {
-    val appLinkUrl = options.appLinkUrl?.toUri()
-    if (appLinkUrl != null) {
-        val hasMatchingScheme = uri.scheme?.equals(appLinkUrl.scheme) ?: false
-        val hasMatchingHost = uri.host?.equals(appLinkUrl.host) ?: false
-        return hasMatchingScheme && hasMatchingHost
-    }
-    return false
+private fun isAppLinkMatch(uri: Uri, strategy: ReturnToAppStrategy.AppLink): Boolean {
+    val appLinkUrl = strategy.appLinkUrl.toUri()
+    val hasMatchingScheme = uri.scheme?.equals(appLinkUrl.scheme) ?: false
+    val hasMatchingHost = uri.host?.equals(appLinkUrl.host) ?: false
+    return hasMatchingScheme && hasMatchingHost
 }

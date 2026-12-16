@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.browser.auth.AuthTabIntent
 import androidx.browser.customtabs.CustomTabsIntent
 
-
 class LaunchPayPal : ActivityResultContract<PayPalAuthChallenge, PayPalAuthResult>() {
 
     override fun createIntent(
