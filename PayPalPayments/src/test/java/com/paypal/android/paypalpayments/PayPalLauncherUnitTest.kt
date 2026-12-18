@@ -25,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 
+@Suppress("LargeClass")
 @RunWith(RobolectricTestRunner::class)
 class PayPalLauncherUnitTest {
 
@@ -62,7 +63,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("fake-order-id")
-            get { returnUrlScheme }.isEqualTo("com.example.app")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("com.example.app"))
             get { targetUri }.isEqualTo(Uri.parse("https://www.sandbox.paypal.com/checkoutnow"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
         }
@@ -89,7 +90,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("fake-order-id")
-            get { returnUrlScheme }.isEqualTo("com.example.app")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("com.example.app"))
             get { targetUri }.isEqualTo(Uri.parse("https://www.paypal.com/checkoutnow"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
         }
@@ -116,7 +117,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("fake-order-id")
-            get { returnUrlScheme }.isEqualTo("com.example.app")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("com.example.app"))
             get { targetUri }.isEqualTo(Uri.parse("https://www.paypal.com/checkoutnow"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
         }
@@ -143,7 +144,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("fake-order-id")
-            get { returnUrlScheme }.isEqualTo("com.example.app")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("com.example.app"))
             get { targetUri }.isEqualTo(Uri.parse("https://www.paypal.com/checkoutnow"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
         }
@@ -155,7 +156,7 @@ class PayPalLauncherUnitTest {
 
         val browserSwitchError = Exception("error message from browser switch")
         every {
-            browserSwitchClient.start(any(), any())
+            browserSwitchClient.start(context = any(), options = any<BrowserSwitchOptions>())
         } returns BrowserSwitchStartResult.Failure(browserSwitchError)
 
         val result = sut.launchWithUrl(
@@ -191,7 +192,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("setup_token_id") }.isEqualTo("fake-setup-token")
-            get { returnUrlScheme }.isEqualTo("com.example.app")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("com.example.app"))
             get { targetUri }.isEqualTo(Uri.parse("https://sandbox.paypal.com/agreements/approve"))
             get { requestCode }.isEqualTo(PAYPAL_VAULT)
         }
@@ -218,7 +219,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("setup_token_id") }.isEqualTo("fake-setup-token")
-            get { returnUrlScheme }.isEqualTo("com.example.app")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("com.example.app"))
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/agreements/approve"))
             get { requestCode }.isEqualTo(PAYPAL_VAULT)
         }
@@ -230,7 +231,7 @@ class PayPalLauncherUnitTest {
 
         val browserSwitchError = Exception("error message from browser switch")
         every {
-            browserSwitchClient.start(any(), any())
+            browserSwitchClient.start(context = any(), options = any<BrowserSwitchOptions>())
         } returns BrowserSwitchStartResult.Failure(browserSwitchError)
 
         val result = sut.launchWithUrl(
@@ -250,8 +251,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_CHECKOUT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = createCheckoutMetadata("fake-order-id")
         )
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
@@ -269,8 +269,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_CHECKOUT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = createCheckoutMetadata("fake-order-id")
         )
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
@@ -287,8 +286,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_CHECKOUT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = createCheckoutMetadata("")
         )
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
@@ -307,8 +305,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_CHECKOUT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = null
         )
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
@@ -327,8 +324,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_CHECKOUT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = createCheckoutMetadata("fake-order-id")
                 .put("cancel_url", "com.example.app://testurl.com/checkout/cancel")
         )
@@ -346,8 +342,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_VAULT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = createVaultMetadata("fake-setup-token-id")
         )
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
@@ -364,8 +359,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_VAULT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = createVaultMetadata("fake-setup-token-id")
                 .put("cancel_url", "com.example.app://testurl.com/checkout/cancel")
         )
@@ -384,8 +378,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_VAULT,
-            returnUrlScheme = null,
-            appLinkUrl = "https://example.com/paypal-return",
+            returnToAppStrategy = ReturnToAppStrategy.AppLink("https://example.com/paypal-return"),
             metadata = createVaultMetadata("fake-setup-token-id").put("cancel_url", cancelUrl)
         )
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
@@ -401,8 +394,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_VAULT,
-            returnUrlScheme = null,
-            appLinkUrl = "https://example.com/paypal-return",
+            returnToAppStrategy = ReturnToAppStrategy.AppLink("https://example.com/paypal-return"),
             metadata = createVaultMetadata("fake-setup-token-id")
                 .put("cancel_url", "https://example.com/paypal-void")
         )
@@ -419,8 +411,7 @@ class PayPalLauncherUnitTest {
         val originalOptions = BrowserSwitchOptions(
             targetUri = "https://www.sandbox.paypal.com/checkoutnow".toUri(),
             requestCode = PAYPAL_VAULT,
-            returnUrlScheme = "com.example.app",
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("com.example.app"),
             metadata = createVaultMetadata("fake-setup-token-id")
         )
         val authState = BrowserSwitchPendingState(originalOptions).toBase64EncodedJSON()
@@ -469,7 +460,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("order-123")
-            get { returnUrlScheme }.isEqualTo("custom_url_scheme")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("custom_url_scheme"))
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/app-switch"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
         }
@@ -496,7 +487,7 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("setup_token_id") }.isEqualTo("setup-456")
-            get { returnUrlScheme }.isEqualTo("custom_url_scheme")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("custom_url_scheme"))
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/vault-switch"))
             get { requestCode }.isEqualTo(PAYPAL_VAULT)
         }
@@ -508,7 +499,7 @@ class PayPalLauncherUnitTest {
 
         val browserSwitchError = Exception("error message from browser switch")
         every {
-            browserSwitchClient.start(any(), any())
+            browserSwitchClient.start(context = any(), options = any<BrowserSwitchOptions>())
         } returns BrowserSwitchStartResult.Failure(browserSwitchError)
 
         val result =
@@ -546,10 +537,9 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("order-123")
-            get { returnUrlScheme }.isEqualTo(null)
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/checkout"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
-            get { this.appLinkUrl }.isEqualTo(appLinkUrl)
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.AppLink(appLinkUrl))
         }
     }
 
@@ -574,10 +564,9 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("order-123")
-            get { returnUrlScheme }.isEqualTo("custom_url_scheme")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("custom_url_scheme"))
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/checkout"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
-            get { appLinkUrl }.isEqualTo(null)
         }
     }
 
@@ -603,10 +592,9 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("setup_token_id") }.isEqualTo("setup-456")
-            get { returnUrlScheme }.isEqualTo(null)
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/vault"))
             get { requestCode }.isEqualTo(PAYPAL_VAULT)
-            get { this.appLinkUrl }.isEqualTo(appLinkUrl)
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.AppLink(appLinkUrl))
         }
     }
 
@@ -632,10 +620,11 @@ class PayPalLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         expectThat(browserSwitchOptions) {
             get { metadata?.get("order_id") }.isEqualTo("order-123")
-            get { returnUrlScheme }.isEqualTo("custom_url_scheme")
+            get { returnToAppStrategy }.isEqualTo(ReturnToAppStrategy.CustomUrlScheme("custom_url_scheme"))
             get { targetUri }.isEqualTo(Uri.parse("https://paypal.com/checkout"))
             get { requestCode }.isEqualTo(PAYPAL_CHECKOUT)
-            get { appLinkUrl }.isEqualTo(null)
         }
     }
+
+    // ACTIVITY RESULT LAUNCHER TESTS
 }

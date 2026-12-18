@@ -1602,6 +1602,7 @@ class PayPalClientUnitTest {
                     cancelAppUrl = "https://example.com/paypal-cancel",
                     fallbackSchemeUrl = "com.example.app://paypal",
                     linkType = LinkType.APP_LINK,
+                    authTabSupported = false,
                     url = actualParams.url,
                 ),
                 actualParams
@@ -1661,6 +1662,7 @@ class PayPalClientUnitTest {
                     cancelAppUrl = "https://example.com/paypal-cancel",
                     fallbackSchemeUrl = "com.example.app://paypal",
                     linkType = LinkType.APP_LINK,
+                    authTabSupported = false,
                     url = actualParams.url,
                 ),
                 actualParams

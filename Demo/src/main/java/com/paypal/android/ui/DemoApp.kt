@@ -30,6 +30,7 @@ import com.paypal.android.ui.features.FeaturesView
 import com.paypal.android.ui.paypalbuttons.PayPalButtonsView
 import com.paypal.android.ui.paypalstaticbuttons.PayPalStaticButtonsView
 import com.paypal.android.ui.paypal.PayPalCheckoutView
+import com.paypal.android.ui.paypalcompose.PayPalCheckoutComposeView
 import com.paypal.android.ui.paypalvault.PayPalVaultView
 import com.paypal.android.ui.selectcard.SelectCardView
 import com.paypal.android.ui.vaultcard.VaultCardView
@@ -117,6 +118,9 @@ fun DemoApp() {
                 }
                 composable(DemoAppDestinations.PAYPAL_CHECKOUT) {
                     PayPalCheckoutView()
+                }
+                composable(DemoAppDestinations.PAYPAL_CHECKOUT_COMPOSE) {
+                    PayPalCheckoutComposeView()
                 }
                 composable(DemoAppDestinations.PAYPAL_VAULT) {
                     PayPalVaultView()

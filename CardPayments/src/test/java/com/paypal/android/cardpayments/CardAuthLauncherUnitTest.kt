@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import com.paypal.android.corepayments.BrowserSwitchRequestCodes
+import com.paypal.android.corepayments.ReturnToAppStrategy
 import com.paypal.android.corepayments.browserswitch.BrowserSwitchClient
 import com.paypal.android.corepayments.browserswitch.BrowserSwitchOptions
 import com.paypal.android.corepayments.browserswitch.BrowserSwitchPendingState
@@ -79,8 +80,7 @@ class CardAuthLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         val metadata = browserSwitchOptions.metadata
         assertEquals("fake-order-id", metadata?.getString("order_id"))
-        assertEquals("merchant.app", browserSwitchOptions.returnUrlScheme)
-        assertNull(browserSwitchOptions.appLinkUrl)
+        assertEquals(ReturnToAppStrategy.CustomUrlScheme("merchant.app"), browserSwitchOptions.returnToAppStrategy)
         assertEquals(Uri.parse("https://fake.com/destination"), browserSwitchOptions.targetUri)
         assertEquals(BrowserSwitchRequestCodes.CARD_APPROVE_ORDER, browserSwitchOptions.requestCode)
     }
@@ -102,8 +102,10 @@ class CardAuthLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         val metadata = browserSwitchOptions.metadata
         assertEquals("fake-order-id", metadata?.getString("order_id"))
-        assertNull(browserSwitchOptions.returnUrlScheme)
-        assertEquals("https://merchant.com/app-link", browserSwitchOptions.appLinkUrl)
+        assertEquals(
+            ReturnToAppStrategy.AppLink("https://merchant.com/app-link"),
+            browserSwitchOptions.returnToAppStrategy
+        )
         assertEquals(Uri.parse("https://fake.com/destination"), browserSwitchOptions.targetUri)
         assertEquals(BrowserSwitchRequestCodes.CARD_APPROVE_ORDER, browserSwitchOptions.requestCode)
     }
@@ -125,7 +127,7 @@ class CardAuthLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         val metadata = browserSwitchOptions.metadata
         assertEquals("fake-setup-token-id", metadata?.getString("setup_token_id"))
-        assertEquals("merchant.app", browserSwitchOptions.returnUrlScheme)
+        assertEquals(ReturnToAppStrategy.CustomUrlScheme("merchant.app"), browserSwitchOptions.returnToAppStrategy)
         assertEquals(Uri.parse("https://fake.com/destination"), browserSwitchOptions.targetUri)
         assertEquals(BrowserSwitchRequestCodes.CARD_VAULT, browserSwitchOptions.requestCode)
     }
@@ -147,8 +149,10 @@ class CardAuthLauncherUnitTest {
         val browserSwitchOptions = slot.captured
         val metadata = browserSwitchOptions.metadata
         assertEquals("fake-setup-token-id", metadata?.getString("setup_token_id"))
-        assertNull(browserSwitchOptions.returnUrlScheme)
-        assertEquals("https://merchant.com/app-link", browserSwitchOptions.appLinkUrl)
+        assertEquals(
+            ReturnToAppStrategy.AppLink("https://merchant.com/app-link"),
+            browserSwitchOptions.returnToAppStrategy
+        )
         assertEquals(Uri.parse("https://fake.com/destination"), browserSwitchOptions.targetUri)
         assertEquals(BrowserSwitchRequestCodes.CARD_VAULT, browserSwitchOptions.requestCode)
     }
@@ -164,8 +168,7 @@ class CardAuthLauncherUnitTest {
         val options = BrowserSwitchOptions(
             targetUri = "https://fake.com/destination".toUri(),
             requestCode = BrowserSwitchRequestCodes.CARD_APPROVE_ORDER,
-            returnUrlScheme = scheme,
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme(scheme),
             metadata = approveOrderMetadata
         )
         val authState = BrowserSwitchPendingState(options).toBase64EncodedJSON()
@@ -189,8 +192,7 @@ class CardAuthLauncherUnitTest {
         val options = BrowserSwitchOptions(
             targetUri = "https://fake.com/destination".toUri(),
             requestCode = BrowserSwitchRequestCodes.CARD_VAULT,
-            returnUrlScheme = scheme,
-            appLinkUrl = null,
+            returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme(scheme),
             metadata = vaultMetadata
         )
         val authState = BrowserSwitchPendingState(options).toBase64EncodedJSON()

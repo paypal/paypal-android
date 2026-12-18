@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.paypal.android.corepayments.common.DeviceInspector
+import com.paypal.android.corepayments.ReturnToAppStrategy
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -25,9 +26,8 @@ class BrowserSwitchClientUnitTest {
     private val browserSwitchOptions = BrowserSwitchOptions(
         targetUri = "https://example.com/uri".toUri(),
         requestCode = 123,
-        returnUrlScheme = "example.return.url.scheme",
-        metadata = JSONObject().put("example_prop", "example_value"),
-        appLinkUrl = null
+        returnToAppStrategy = ReturnToAppStrategy.CustomUrlScheme("example.return.url.scheme"),
+        metadata = JSONObject().put("example_prop", "example_value")
     )
 
     private lateinit var chromeCustomTabsClient: ChromeCustomTabsClient
@@ -101,18 +101,12 @@ class BrowserSwitchClientUnitTest {
     }
 
     @Test
-    fun `it should fail when return url scheme and app link url are both null`() {
-        val invalidOptions = BrowserSwitchOptions(
-            targetUri = "https://example.com/uri".toUri(),
-            requestCode = 123,
-            returnUrlScheme = null,
-            metadata = JSONObject().put("example_prop", "example_value"),
-            appLinkUrl = null
-        )
-        val result = sut.start(appContext, invalidOptions)
-        assertTrue(result is BrowserSwitchStartResult.Failure)
-        val message = (result as BrowserSwitchStartResult.Failure).error.message
-        val expected = "The properties 'returnUrlScheme' and 'appLinkUrl' cannot both be null."
-        assertEquals(expected, message)
+    fun `it should fail to launch when the app link return url has no host`() {
+        val options = browserSwitchOptions.copy(returnToAppStrategy = ReturnToAppStrategy.AppLink(""))
+
+        val result = sut.start(appContext, options)
+
+        assertEquals(BrowserSwitchClient.Companion.Failure.AppLinkMissingHost, result)
+        verify(exactly = 0) { chromeCustomTabsClient.launch(any(), any()) }
     }
 }

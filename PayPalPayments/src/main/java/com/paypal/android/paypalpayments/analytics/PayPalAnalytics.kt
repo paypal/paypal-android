@@ -92,4 +92,5 @@ private fun AnalyticsEventParams.toAnalyticsEventData(
     cancelAppUrl = cancelAppUrl,
     fallbackSchemeUrl = fallbackSchemeUrl,
     linkType = linkType?.analyticsValue,
+    authTabSupported = authTabSupported?.toString(),
 )
