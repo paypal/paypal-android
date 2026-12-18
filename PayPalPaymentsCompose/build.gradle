@@ -3,7 +3,6 @@ plugins {
     alias libs.plugins.kotlinAndroid
     alias libs.plugins.binaryCompatibilityValidator
     alias libs.plugins.dokka
-    alias(libs.plugins.compose.compiler)
 }
 
 apiValidation {
@@ -11,7 +10,7 @@ apiValidation {
 }
 
 android {
-    namespace = 'com.paypal.android.paypalpayments.compose'
+    namespace 'com.paypal.android.paypalpayments.compose'
 
     java {
         toolchain {
@@ -44,7 +43,11 @@ android {
     }
 
     buildFeatures {
-        compose = true
+        compose true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion "1.5.14"
     }
 }
 

@@ -126,7 +126,6 @@ dependencies {
     debugImplementation project(':CardPayments')
     debugImplementation project(':FraudProtection')
     debugImplementation project(':PayPalPayments')
-    debugImplementation project(':PayPalPaymentsCompose')
     debugImplementation project(':PaymentButtons')
     debugImplementation project(':Venmo')
 
@@ -151,6 +150,7 @@ dependencies {
     // and are known to be compatible by the Jetpack Team
     // More info: https://developer.android.com/jetpack/compose/bom
     // Another ref: https://developer.android.com/jetpack/compose/setup#setup-compose
+    debugImplementation project(':PayPalPaymentsCompose')
     implementation platform(libs.compose.bom)
     androidTestImplementation platform(libs.compose.bom)
 
