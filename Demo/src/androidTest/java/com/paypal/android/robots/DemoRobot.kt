@@ -61,6 +61,18 @@ class DemoRobot(
         )
     }
 
+    fun navigateToPayPalCheckoutCompose() = apply {
+        composeTestRule.waitUntilExactlyOneExists(
+            hasText("PayPal Checkout (Compose)"),
+            TIMEOUT_LONG_MS
+        )
+        composeTestRule.onNodeWithText("PayPal Checkout (Compose)").performClick()
+        composeTestRule.waitUntilExactlyOneExists(
+            hasText("Create an Order"),
+            TIMEOUT_LONG_MS
+        )
+    }
+
     fun setIntent(intent: String) = apply {
         composeTestRule.waitUntilExactlyOneExists(hasText("INTENT"), TIMEOUT_LONG_MS)
         val currentIntent = if (intent == "AUTHORIZE") "CAPTURE" else "AUTHORIZE"
